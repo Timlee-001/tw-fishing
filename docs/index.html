@@ -110,9 +110,12 @@ async function load(){
   const d=ALL&&ALL.spots[s.id];
   if(!d){data=null;$('status').textContent='這個釣點目前沒有資料，請稍後再看。';$('tbl').innerHTML='';$('chart').innerHTML='';return}
   src=d.tide_source;ext=d.extremes||[];
-  data=d.days.map(D=>({date:D.date,h:D.h,rise:D.sunrise?new Date(D.sunrise+'+08:00'):null,set:D.sunset?new Date(D.sunset+'+08:00'):null}));
+  data=d.days.map(D=>{let rise=D.sunrise?new Date(D.sunrise+'+08:00'):null,set=D.sunset?new Date(D.sunset+'+08:00'):null;
+    if(!rise&&window.SunCalc){const t=SunCalc.getTimes(new Date(D.date+'T12:00:00+08:00'),s.lat,s.lon);rise=t.sunrise;set=t.sunset}
+    return {date:D.date,h:D.h,rise,set}});
+  const noW=d.days.every(D=>D.h.every(x=>x.temp==null));
   if(day>=data.length)day=0;
-  $('status').textContent='資料更新：'+ALL.updated+'｜潮汐：'+(src==='cwa'?'中央氣象署潮汐預報（'+d.station+'）':'海洋模型估算，僅供參考')+'｜天氣與浪：Open-Meteo';
+  $('status').textContent='資料更新：'+ALL.updated+'｜潮汐：'+(src==='cwa'?'中央氣象署潮汐預報（'+d.station+'）':'海洋模型估算，僅供參考')+(noW?'｜天氣這次沒抓到，下次更新會補上':'｜天氣與浪：Open-Meteo');
   render();
 }
 function scores(D,dayIdx){
@@ -197,11 +200,11 @@ function render(){
   const D=data[day],cols=[0,3,6,9,12,15,18,21].map(i=>D.h[i]);
   const row=(lab,f)=>`<tr><th>${lab}</th>${cols.map(f).join('')}</tr>`;
   $('tbl').innerHTML=`<tr><th>時刻</th>${[0,3,6,9,12,15,18,21].map(h=>`<td>${h}時</td>`).join('')}</tr>`+
-    row('天氣',x=>`<td>${icon(x.code,x.day)}</td>`)+
-    row('氣溫',x=>`<td>${Math.round(x.temp)}°</td>`)+
-    row('雨量',x=>`<td>${(+x.rain).toFixed(x.rain>=1?0:1)}</td>`)+
-    row('風向',x=>`<td>${arrow(x.wd)}<small>${dirName(x.wd)}</small></td>`)+
-    row('風速',x=>`<td class="${x.ws>=10.8?'warn':''}">${(+x.ws).toFixed(1)}</td>`)+
+    row('天氣',x=>`<td>${x.code==null?'–':icon(x.code,x.day)}</td>`)+
+    row('氣溫',x=>`<td>${x.temp==null?'–':Math.round(x.temp)+'°'}</td>`)+
+    row('雨量',x=>`<td>${x.rain==null?'–':(+x.rain).toFixed(x.rain>=1?0:1)}</td>`)+
+    row('風向',x=>`<td>${x.wd==null?'–':arrow(x.wd)+'<small>'+dirName(x.wd)+'</small>'}</td>`)+
+    row('風速',x=>`<td class="${x.ws>=10.8?'warn':''}">${x.ws==null?'–':(+x.ws).toFixed(1)}</td>`)+
     row('浪高',x=>`<td class="${x.wave>=2?'warn':''}">${x.wave!=null?(+x.wave).toFixed(1)+'m':'–'}</td>`);
   const maxW=Math.max(...D.h.map(x=>x.wave||0)),maxS=Math.max(...D.h.map(x=>x.ws||0));
   const al=$('alert');
@@ -210,7 +213,7 @@ function render(){
   const md=new Date(D.date+'T12:00:00+08:00'),age=moonAge(md.getTime()),mt=moonTimes(D);
   $('moon').innerHTML=`<span>月齡</span><b>${age.toFixed(1)}</b><span>${tideName(age)}</span><span>月出 ${mt.rd?hm(mt.rd):'--:--'}</span><span>月沒 ${mt.sd?hm(mt.sd):'--:--'}</span>`;
   $('next').innerHTML=[1,2,3,4].map(k=>day+k).filter(i=>i<data.length).map(i=>{const x=data[i],d=new Date(x.date+'T12:00:00+08:00'),noon=x.h[12];
-    return `<button class="card" data-d="${i}"><div>${d.getMonth()+1}/${d.getDate()}(${WK[d.getDay()]})</div><div class="t">${tideName(moonAge(d.getTime()))}</div>${icon(noon.code,1,24)}<br><span class="s">${dayBI(i).toFixed(1)}</span></button>`}).join('');
+    return `<button class="card" data-d="${i}"><div>${d.getMonth()+1}/${d.getDate()}(${WK[d.getDay()]})</div><div class="t">${tideName(moonAge(d.getTime()))}</div>${noon.code==null?'':icon(noon.code,1,24)}<br><span class="s">${dayBI(i).toFixed(1)}</span></button>`}).join('');
   $('next').querySelectorAll('button').forEach(b=>b.onclick=()=>{day=+b.dataset.d;render();scrollTo({top:0,behavior:'smooth'})});
   const mon=md.getMonth()+1,s=SPOTS[spot],now2=s.fish.filter(f=>f.months.includes(mon)),other=s.fish.filter(f=>!f.months.includes(mon));
   $('fish').innerHTML=now2.length?now2.map(f=>`<span class="chip on">${esc(f.name)}</span>`).join(''):'<span class="chip">這個月不是主要季節</span>';

@@ -43,7 +43,8 @@ def get_json(url, tries=2, timeout=25):
                 except Exception:
                     pass
             log(f"失敗 {name} 第 {i+1} 次（{time.time()-t0:.1f} 秒）：{e} {body}")
-            time.sleep(2)
+            if i < tries - 1:
+                time.sleep(15 * (i + 1))
     return None
 
 
@@ -167,6 +168,8 @@ def main():
             open(os.path.join(ROOT, "debug", "cwa_sample.txt"), "w", encoding="utf-8").write(sample)
             locs = cwa_locations(raw)
             cwa_ok = bool(locs)
+            open(os.path.join(ROOT, "debug", "cwa_locations.txt"), "w", encoding="utf-8").write(
+                "\n".join(f"{k}\t{v['lat']}\t{v['lon']}" for k, v in sorted(locs.items())) + "\n")
             log(f"氣象署潮汐：取得 {len(locs)} 個地點：{'、'.join(list(locs)[:8])}…")
     else:
         log("沒有設定 CWA_KEY，潮汐改用模型資料")
@@ -174,7 +177,7 @@ def main():
     # 16 個釣點合成一次查詢
     def multi(base, lats, lons, extra):
         q = dict(extra, latitude=",".join(str(x) for x in lats), longitude=",".join(str(x) for x in lons))
-        r = get_json(base + "?" + urllib.parse.urlencode(q), timeout=40)
+        r = get_json(base + "?" + urllib.parse.urlencode(q), tries=4, timeout=40)
         if isinstance(r, dict):
             r = [r]
         return r if isinstance(r, list) and len(r) == len(lats) else [None] * len(lats)
@@ -188,10 +191,12 @@ def main():
     result = {"updated": now.strftime("%Y-%m-%d %H:%M"), "spots": {}}
     for s, w, m in zip(SPOTS, W, M):
         if not w or "hourly" not in w:
-            log(f"{s['name']}：沒有天氣資料，略過")
-            continue
+            log(f"{s['name']}：這次沒有天氣資料，只放潮汐")
+            n = DAYS * 24
+            w = {"hourly": {"time": [t.strftime("%Y-%m-%dT%H:%M") for t in hours]}, "daily": {}}
         H = w["hourly"]
         n = len(H["time"])
+        col = lambda k, i: (H.get(k) or [None] * n)[i]
         mh = (m or {}).get("hourly", {})
         wave = mh.get("wave_height") or [None] * n
 
@@ -211,10 +216,11 @@ def main():
             d = t[:10]
             if not days or days[-1]["date"] != d:
                 k = len(days)
-                days.append({"date": d, "sunrise": w["daily"]["sunrise"][k], "sunset": w["daily"]["sunset"][k], "h": []})
+                dl = w.get("daily") or {}
+                days.append({"date": d, "sunrise": (dl.get("sunrise") or [None] * 9)[k], "sunset": (dl.get("sunset") or [None] * 9)[k], "h": []})
             days[-1]["h"].append({
-                "temp": H["temperature_2m"][i], "rain": H["precipitation"][i], "code": H["weather_code"][i],
-                "ws": H["wind_speed_10m"][i], "wd": H["wind_direction_10m"][i], "day": H["is_day"][i],
+                "temp": col("temperature_2m", i), "rain": col("precipitation", i), "code": col("weather_code", i),
+                "ws": col("wind_speed_10m", i), "wd": col("wind_direction_10m", i), "day": col("is_day", i),
                 "wave": wave[i] if i < len(wave) else None, "tide": tide[i] if i < len(tide) else None})
         result["spots"][s["id"]] = {"tide_source": src, "station": station, "extremes": extremes, "days": days}
 
