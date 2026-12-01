@@ -337,6 +337,7 @@ function fishTable(){
   const list=FISH.species.filter(f=>cnt[f.id]).sort((a,b)=>cnt[b.id]-cnt[a.id]);
   if(!list.length){t.innerHTML='<caption>這天在此釣點沒有特別推薦的時段</caption>';return}
   t.innerHTML='<caption>適釣魚種（黃點＝適合時段，點魚名或黃點看說明）</caption>'+
+    `<tr class="hd"><th></th>${SLOTS.map(sl=>`<td>${sl.h0}時</td>`).join('')}</tr>`+
     list.map(f=>`<tr><th><button data-sp="${f.id}">${esc(f.name)}</button></th>${SLOTS.map(sl=>`<td>${sl.ids.has(f.id)?`<button data-sw="${sl.w}" aria-label="${sl.h0}時起適合釣${esc(f.name)}"><span class="dot${sl.bad?' bad':''}"></span></button>`:''}</td>`).join('')}</tr>`).join('');
   t.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>openFish(b.dataset.sp));
   t.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>openWin(+b.dataset.sw));
