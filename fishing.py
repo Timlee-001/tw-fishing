@@ -139,6 +139,10 @@ def match_location(spot, locs):
 
 def hourly_from_events(events, hours):
     """滿乾潮之間用半個餘弦曲線連接，算出每個整點的潮高。"""
+    if len(events) >= 2:  # 頭尾各補一個推估的滿／乾潮，讓第一個潮之前、最後一個潮之後也有曲線
+        (a1, k1, h1), (a2, k2, h2) = events[0], events[1]
+        (b1, l1, g1), (b2, l2, g2) = events[-2], events[-1]
+        events = [(a1 - (a2 - a1), k2, h2)] + list(events) + [(b2 + (b2 - b1), l1, g1)]
     out = []
     for t in hours:
         v = None

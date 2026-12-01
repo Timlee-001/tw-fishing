@@ -158,8 +158,15 @@ function drawChart(){
   o+=`<text x="4" y="${top-14}" fill="#fff" font-size="10">公尺</text>`;
 
   // 潮位線
-  if(tv.length){const pts=T.map((v,h)=>v==null?null:[X(h),Y(v)]).filter(Boolean);
-    const nx=data[day+1]?.h[0]?.tide;if(nx!=null)pts.push([X(24),Y(nx)]);
+  if(tv.length){let pts;
+    const E=ext.map(e=>({t:Date.parse(e.time.replace(' ','T')+':00+08:00'),v:e.cm}));
+    if(E.length>=2){ // 用氣象署滿乾潮時間畫平滑曲線（每 10 分鐘一點）
+      E.unshift({t:2*E[0].t-E[1].t,v:E[1].v});const n=E.length;E.push({t:2*E[n-1].t-E[n-2].t,v:E[n-2].v});
+      const d0=Date.parse(D.date+'T00:00:00+08:00');pts=[];
+      for(let m=0;m<=1440;m+=10){const t=d0+m*6e4,i=E.findIndex((e,k)=>k<E.length-1&&e.t<=t&&t<=E[k+1].t);if(i<0)continue;
+        const a=E[i],b=E[i+1],f=(t-a.t)/(b.t-a.t),v=a.v+(b.v-a.v)*(1-Math.cos(Math.PI*f))/2;pts.push([X(m/60),Y(v)])}
+    }else{pts=T.map((v,h)=>v==null?null:[X(h),Y(v)]).filter(Boolean);
+      const nx=data[day+1]?.h[0]?.tide;if(nx!=null)pts.push([X(24),Y(nx)])}
     o+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#c9ff6b" stroke-width="2.5"/>`;
     // 滿乾潮標示
     const lab=(x,v,up,t)=>`<circle cx="${x}" cy="${Y(v)}" r="3.5" fill="#fff"/><text x="${Math.min(W-R-30,Math.max(L+30,x))}" y="${Y(v)+(up?-22:18)}" fill="#fff" font-size="11" text-anchor="middle" font-weight="700"><tspan x="${Math.min(W-R-30,Math.max(L+30,x))}">${up?'滿潮':'乾潮'} ${t}</tspan><tspan x="${Math.min(W-R-30,Math.max(L+30,x))}" dy="13">${(v/100).toFixed(2)}m</tspan></text>`;
