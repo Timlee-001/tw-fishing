@@ -9,8 +9,8 @@
 <style>
 /* VOICE: 釣具店的潮汐表＋漁港夜色，資訊密集但好讀
    IDEA: 像日本釣況 App 的潮汐卡：一個釣點一張卡
-   PICTURE: 潮位曲線疊上逐時適釣星星，上方日月出沒條
-   COLOUR and TYPE: 深海藍底、亮藍圖區、黃色星星與適釣分數；Noto Sans TC
+   PICTURE: 潮位曲線與滿乾潮標示，上方日月出沒條
+   COLOUR and TYPE: 深海藍底、亮藍圖區、黃色適釣分數；Noto Sans TC
    LAYOUT: 單欄手機優先：標題→日期→圖→逐時表→月齡與未來幾天→魚種 */
 :root{color-scheme:dark;--bg:#0b1424;--panel:#13213a;--chart:#1d63c9;--chart2:#164f9f;--ink:#eef3fb;--mute:#9fb0c8;--line:#26395c;--gold:#ffd23f;--orange:#f2711c;--teal:#2bb3c0;--red:#ff5a5a}
 *{box-sizing:border-box;min-width:0}
@@ -83,7 +83,7 @@ h2{font-size:17px;margin:22px 0 8px}
   <div class="chips" id="fish"></div>
   <h2>其他季節</h2>
   <div class="chips" id="fishAll"></div>
-  <p class="note">星星越多代表那個小時越適合下竿：依潮水流動快慢、日出日落前後、風速與浪高計算，僅供參考。浪高 2 公尺以上或風速 10.8 m/s（6 級）以上會標紅，請勿靠近岸邊礁石。潮汐來自中央氣象署潮汐預報（潮高以臺灣高程基準 TWVD 表示），天氣、風與浪來自 Open-Meteo，每 3 小時自動更新。前往前請確認是否為禁止垂釣或海巡管制區。</p>
+  <p class="note">左上角「適釣」分數依潮水流動快慢、日出日落前後、風速與浪高計算，僅供參考。浪高 2 公尺以上或風速 10.8 m/s（6 級）以上會標紅，請勿靠近岸邊礁石。潮汐來自中央氣象署潮汐預報（潮高以臺灣高程基準 TWVD 表示），天氣、風與浪來自 Open-Meteo，每 3 小時自動更新。前往前請確認是否為禁止垂釣或海巡管制區。</p>
 </div>
 <div class="nav"><button id="navSpot">換釣點</button><button id="navToday">回今天</button></div>
 <div class="sheet" id="sheet"><div id="sheetBody"></div></div>
@@ -156,9 +156,7 @@ function drawChart(){
   const step=Math.max(20,Math.round((mxv-mn)/4/20)*20);
   for(let v=Math.ceil(mn/step)*step;v<=mxv;v+=step)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ffffff22"/><text x="${L-5}" y="${Y(v)+4}" fill="#fff" font-size="11" text-anchor="end">${(v/100).toFixed(1)}</text>`;
   o+=`<text x="4" y="${top-14}" fill="#fff" font-size="10">公尺</text>`;
-  // 星星
-  const colW=(W-L-R)/24,ss=Math.min(1.3,colW/11),gap=10*ss;
-  sc.forEach((v,h)=>{for(let k=0;k<v;k++)o+=`<use href="#star" class="st" style="animation-delay:${h*15}ms" x="${X(h+.5)/ss}" y="${(bot-6*ss-k*gap)/ss}" transform="scale(${ss})" fill="#ffe27a" stroke="#a07a00" stroke-width=".6"/>`});
+
   // 潮位線
   if(tv.length){const pts=T.map((v,h)=>v==null?null:[X(h),Y(v)]).filter(Boolean);
     const nx=data[day+1]?.h[0]?.tide;if(nx!=null)pts.push([X(24),Y(nx)]);
