@@ -245,8 +245,7 @@ function drawChart(){
   const bar=(a,b,y,col,lab1,lab2,txt)=>{if(a==null&&b==null)return'';const x1=X(a??0),x2=X(b??24);
     return `<rect x="${x1}" y="${y}" width="${Math.max(0,x2-x1)}" height="18" rx="2" fill="${col}"/><text x="${x1+4}" y="${y+13}" font-size="11" fill="#fff">${lab1}</text><text x="${x2-4}" y="${y+13}" font-size="11" fill="#fff" text-anchor="end">${lab2}</text><text x="${(x1+x2)/2}" y="${y+13}" font-size="11" fill="#fff" text-anchor="middle">${txt}</text>`};
   const hh=d=>d?d.getHours()+d.getMinutes()/60:null;
-  o+=bar(hh(D.rise),hh(D.set),top-46,'#f2711c',hm(D.rise),hm(D.set),'日');
-  const mt=moonTimes(D);o+=bar(mt.r,mt.s,top-70,'#2bb3c0',mt.r!=null?hm(mt.rd):'',mt.s!=null?hm(mt.sd):'','月');
+  o+=bar(hh(D.rise),hh(D.set),top-58,'#f2711c',hm(D.rise),hm(D.set),'白天');
   if(src!=='cwa'&&tv.length)o+=`<rect x="${L+6}" y="${bot-30}" width="170" height="22" rx="4" fill="#000a"/><text x="${L+14}" y="${bot-14}" fill="#ffd23f" font-size="12" font-weight="700">模型估算，潮時可能有誤差</text>`;
   // 魚標誌（點選看說明）
   WINS.forEach((w,i)=>{const x=(X(w.h0)+X(w.h1))/2;
