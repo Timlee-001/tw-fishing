@@ -16,15 +16,34 @@ SPOTS = json.load(open(os.path.join(ROOT, "docs", "spots.json"), encoding="utf-8
 DAYS = 7
 
 
-def get_json(url, tries=3):
+LOG = []
+
+
+def log(msg):
+    line = datetime.now(TW).strftime("%H:%M:%S ") + msg
+    print(line, flush=True)
+    LOG.append(line)
+
+
+def get_json(url, tries=2, timeout=25):
+    name = url.split("?")[0]
     for i in range(tries):
+        t0 = time.time()
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "tw-fishing/1.0"})
-            with urllib.request.urlopen(req, timeout=60) as r:
-                return json.loads(r.read().decode("utf-8"))
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            log(f"成功 {name}（{time.time()-t0:.1f} 秒）")
+            return data
         except Exception as e:
-            print(f"  讀取失敗（第 {i+1} 次）：{e}", file=sys.stderr)
-            time.sleep(3)
+            body = ""
+            if hasattr(e, "read"):
+                try:
+                    body = e.read().decode("utf-8", "ignore")[:300]
+                except Exception:
+                    pass
+            log(f"失敗 {name} 第 {i+1} 次（{time.time()-t0:.1f} 秒）：{e} {body}")
+            time.sleep(2)
     return None
 
 
@@ -143,27 +162,33 @@ def main():
         url = "https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-A0021-001?" + urllib.parse.urlencode({"Authorization": key, "format": "JSON"})
         raw = get_json(url)
         if raw:
-            os.makedirs(os.path.join(ROOT, "debug"), exist_ok=True)
             # 留一小段原始資料，格式若有變可以對照
-            json.dump(raw, open(os.path.join(ROOT, "debug", "cwa_raw.json"), "w", encoding="utf-8"), ensure_ascii=False)
+            sample = json.dumps(raw, ensure_ascii=False)[:4000]
+            open(os.path.join(ROOT, "debug", "cwa_sample.txt"), "w", encoding="utf-8").write(sample)
             locs = cwa_locations(raw)
             cwa_ok = bool(locs)
-            print(f"氣象署潮汐：取得 {len(locs)} 個地點")
+            log(f"氣象署潮汐：取得 {len(locs)} 個地點：{'、'.join(list(locs)[:8])}…")
     else:
-        print("沒有設定 CWA_KEY，潮汐改用模型資料")
+        log("沒有設定 CWA_KEY，潮汐改用模型資料")
+
+    # 16 個釣點合成一次查詢
+    def multi(base, lats, lons, extra):
+        q = dict(extra, latitude=",".join(str(x) for x in lats), longitude=",".join(str(x) for x in lons))
+        r = get_json(base + "?" + urllib.parse.urlencode(q), timeout=40)
+        if isinstance(r, dict):
+            r = [r]
+        return r if isinstance(r, list) and len(r) == len(lats) else [None] * len(lats)
+
+    W = multi("https://api.open-meteo.com/v1/forecast", [s["lat"] for s in SPOTS], [s["lon"] for s in SPOTS], {
+        "hourly": "temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,is_day",
+        "daily": "sunrise,sunset", "wind_speed_unit": "ms", "timezone": "Asia/Taipei", "forecast_days": DAYS})
+    M = multi("https://marine-api.open-meteo.com/v1/marine", [s["sea_lat"] for s in SPOTS], [s["sea_lon"] for s in SPOTS], {
+        "hourly": "wave_height,sea_level_height_msl", "timezone": "Asia/Taipei", "forecast_days": DAYS})
 
     result = {"updated": now.strftime("%Y-%m-%d %H:%M"), "spots": {}}
-    for s in SPOTS:
-        print("處理", s["name"])
-        w = get_json("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
-            "latitude": s["lat"], "longitude": s["lon"],
-            "hourly": "temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,is_day",
-            "daily": "sunrise,sunset", "wind_speed_unit": "ms", "timezone": "Asia/Taipei", "forecast_days": DAYS}))
-        m = get_json("https://marine-api.open-meteo.com/v1/marine?" + urllib.parse.urlencode({
-            "latitude": s["sea_lat"], "longitude": s["sea_lon"],
-            "hourly": "wave_height,sea_level_height_msl", "timezone": "Asia/Taipei",
-            "forecast_days": DAYS, "cell_selection": "sea"}))
-        if not w:
+    for s, w, m in zip(SPOTS, W, M):
+        if not w or "hourly" not in w:
+            log(f"{s['name']}：沒有天氣資料，略過")
             continue
         H = w["hourly"]
         n = len(H["time"])
@@ -193,10 +218,21 @@ def main():
                 "wave": wave[i] if i < len(wave) else None, "tide": tide[i] if i < len(tide) else None})
         result["spots"][s["id"]] = {"tide_source": src, "station": station, "extremes": extremes, "days": days}
 
-    out = os.path.join(ROOT, "docs", "data.json")
-    json.dump(result, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    print("完成：", out, f"（{len(result['spots'])} 個釣點）")
+        log(f"{s['name']}：潮汐來源 {src}{'（'+station+'）' if station else ''}")
+
+    if result["spots"]:
+        out = os.path.join(ROOT, "docs", "data.json")
+        json.dump(result, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    log(f"完成：{len(result['spots'])} 個釣點")
 
 
 if __name__ == "__main__":
-    main()
+    os.makedirs(os.path.join(ROOT, "debug"), exist_ok=True)
+    try:
+        main()
+    except Exception as e:
+        import traceback
+        log("程式錯誤：" + traceback.format_exc())
+        raise
+    finally:
+        open(os.path.join(ROOT, "debug", "last_run.txt"), "w", encoding="utf-8").write("\n".join(LOG) + "\n")
