@@ -242,9 +242,9 @@ function drawChart(){
 
   // 潮位線
   const hh=d=>d?d.getHours()+d.getMinutes()/60:null;
-  // 日出、日落：深藍細線＋小字（輔助資訊，不搶潮汐曲線）
+  // 日出、日落：淡黃細線＋小字（輔助資訊，不搶潮汐曲線）
   [[D.rise,'日出'],[D.set,'日落']].forEach(([d,t])=>{const h=hh(d);if(h==null)return;const x=X(h);
-    o+=`<line x1="${x}" y1="${top-8}" x2="${x}" y2="${bot}" stroke="#123a7a" stroke-width="1.5"/><text x="${x}" y="${top-14}" fill="#c3d6f5" font-size="10.5" text-anchor="middle">${t} ${hm(d)}</text>`});
+    o+=`<line x1="${x}" y1="${top-8}" x2="${x}" y2="${bot}" stroke="#ffe696" stroke-opacity=".45" stroke-width="1.2"/><text x="${x}" y="${top-24}" fill="#c3d6f5" font-size="9" text-anchor="middle">${t} ${hm(d)}</text>`});
   const M=tideModel(D);
   if(tv.length&&M){const pts=[];
     for(let m=0;m<=1440;m+=10){const v=M.f(m/60);if(v!=null)pts.push([X(m/60),Y(v)])}
