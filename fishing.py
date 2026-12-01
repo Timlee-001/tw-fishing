@@ -13,7 +13,8 @@ from datetime import datetime, timedelta, timezone
 TW = timezone(timedelta(hours=8))
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SPOTS = json.load(open(os.path.join(ROOT, "docs", "spots.json"), encoding="utf-8"))
-DAYS = 7
+DAYS = 30          # 日期欄顯示天數（潮汐：氣象署約 1 個月）
+WX_DAYS = 16       # 天氣、浪：Open-Meteo 最多 16 天
 
 
 LOG = []
@@ -188,9 +189,9 @@ def main():
 
     W = multi("https://api.open-meteo.com/v1/forecast", [s["lat"] for s in SPOTS], [s["lon"] for s in SPOTS], {
         "hourly": "temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,is_day",
-        "daily": "sunrise,sunset", "wind_speed_unit": "ms", "timezone": "Asia/Taipei", "forecast_days": DAYS})
+        "daily": "sunrise,sunset", "wind_speed_unit": "ms", "timezone": "Asia/Taipei", "forecast_days": WX_DAYS})
     M = multi("https://marine-api.open-meteo.com/v1/marine", [s["sea_lat"] for s in SPOTS], [s["sea_lon"] for s in SPOTS], {
-        "hourly": "wave_height,sea_level_height_msl", "timezone": "Asia/Taipei", "forecast_days": DAYS})
+        "hourly": "wave_height,sea_level_height_msl", "timezone": "Asia/Taipei", "forecast_days": WX_DAYS})
 
     # 上一次的資料：天氣這次抓不到時沿用
     old = {}
@@ -209,36 +210,42 @@ def main():
     for s, w, m in zip(SPOTS, W, M):
         if not w or "hourly" not in w:
             log(f"{s['name']}：這次沒有天氣資料，只放潮汐")
-            n = DAYS * 24
-            w = {"hourly": {"time": [t.strftime("%Y-%m-%dT%H:%M") for t in hours]}, "daily": {}}
+            w = {"hourly": {"time": []}, "daily": {}}
         H = w["hourly"]
-        n = len(H["time"])
-        col = lambda k, i: (H.get(k) or [None] * n)[i]
+        wi = {t: i for i, t in enumerate(H.get("time", []))}          # 天氣：時間 → 位置
+        col = lambda k, i: None if i is None else (H.get(k) or [])[i] if i < len(H.get(k) or []) else None
         mh = (m or {}).get("hourly", {})
-        wave = mh.get("wave_height") or [None] * n
+        mi = {t: i for i, t in enumerate(mh.get("time", []))}         # 浪、模型潮位：時間 → 位置
+        mcol = lambda k, i: None if i is None else (mh.get(k) or [])[i] if i < len(mh.get(k) or []) else None
+        dl = w.get("daily") or {}
+        sun = {d: (dl.get("sunrise", [None] * 99)[k], dl.get("sunset", [None] * 99)[k]) for k, d in enumerate(dl.get("time", []))}
 
         src, extremes, station = "model", [], None
-        tide = [None if v is None else round(v * 100, 1) for v in (mh.get("sea_level_height_msl") or [None] * n)]
+        keys = [t.strftime("%Y-%m-%dT%H:%M") for t in hours]
+        tide = [None if mcol("sea_level_height_msl", mi.get(k)) is None else round(mcol("sea_level_height_msl", mi.get(k)) * 100, 1) for k in keys]
         if cwa_ok:
             station = match_location(s, locs)
             if station:
                 ev = locs[station]["events"]
-                tide = hourly_from_events(ev, hours[:n])
+                tide = hourly_from_events(ev, hours)
                 src = "cwa"
                 extremes = [{"time": t.strftime("%Y-%m-%d %H:%M"), "kind": k, "cm": round(h)} for t, k, h in ev
                             if start <= t < start + timedelta(days=DAYS)]
 
         days = []
-        for i, t in enumerate(H["time"]):
-            d = t[:10]
+        for i, key in enumerate(keys):
+            d = key[:10]
             if not days or days[-1]["date"] != d:
-                k = len(days)
-                dl = w.get("daily") or {}
-                days.append({"date": d, "sunrise": (dl.get("sunrise") or [None] * 9)[k], "sunset": (dl.get("sunset") or [None] * 9)[k], "h": []})
+                sr, ss = sun.get(d, (None, None))
+                days.append({"date": d, "sunrise": sr, "sunset": ss, "h": []})
+            a, b = wi.get(key), mi.get(key)
             days[-1]["h"].append({
-                "temp": col("temperature_2m", i), "rain": col("precipitation", i), "code": col("weather_code", i),
-                "ws": col("wind_speed_10m", i), "wd": col("wind_direction_10m", i), "day": col("is_day", i),
-                "wave": wave[i] if i < len(wave) else None, "tide": tide[i] if i < len(tide) else None})
+                "temp": col("temperature_2m", a), "rain": col("precipitation", a), "code": col("weather_code", a),
+                "ws": col("wind_speed_10m", a), "wd": col("wind_direction_10m", a), "day": col("is_day", a),
+                "wave": mcol("wave_height", b), "tide": tide[i]})
+        # 潮汐預報沒涵蓋到的最後幾天就不顯示
+        while days and all(x["tide"] is None for x in days[-1]["h"]) and all(x["temp"] is None for x in days[-1]["h"]):
+            days.pop()
         reused = 0
         for D in days:
             if not D.get("sunrise") and (s["id"], D["date"], "sun") in old:
@@ -253,6 +260,8 @@ def main():
                     x["wave"] = o.get("wave")
         if reused:
             log(f"{s['name']}：沿用上一次的天氣 {reused} 小時")
+        for D in days:  # 去掉空欄位、潮高取整數，讓檔案小一點
+            D["h"] = [{k: (round(v) if k == "tide" else v) for k, v in x.items() if v is not None} for x in D["h"]]
         result["spots"][s["id"]] = {"tide_source": src, "station": station, "extremes": extremes, "days": days}
 
         log(f"{s['name']}：潮汐來源 {src}{'（'+station+'）' if station else ''}")
