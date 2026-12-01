@@ -29,7 +29,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .days button{flex:none;scroll-snap-align:start;background:var(--panel);border:1px solid var(--line);border-radius:8px 8px 0 0;padding:8px 10px;min-height:44px;font-size:14px;white-space:nowrap}
 .days button.on{background:var(--chart);border-color:var(--chart);font-weight:700}
 .days em{font-style:normal;background:#fff;color:var(--chart);border-radius:3px;padding:0 4px;margin-left:5px;font-size:13px}
-.fig{position:relative;height:370px;background:linear-gradient(var(--chart),var(--chart2));border-radius:0 0 8px 8px}
+.fig{position:relative;height:330px;background:linear-gradient(var(--chart),var(--chart2));border-radius:0 0 8px 8px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;table-layout:fixed}
 th{width:52px;text-align:left;color:var(--mute);font-weight:400;font-size:13px;padding:6px 2px}
@@ -82,7 +82,7 @@ details.fcard summary::-webkit-details-marker{display:none}
 .filt button{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px}
 .filt button.on{border-color:var(--gold);color:var(--gold)}
 button.chip{min-height:36px}
-.ftbl{margin-top:8px}
+.ftbl{margin-top:14px}
 .ftbl caption{text-align:left;font-size:13px;color:var(--mute);padding:2px 2px 6px}
 .ftbl th{padding:0}
 .ftbl th button{background:none;border:0;color:var(--ink);font-size:13px;line-height:1.2;text-align:left;width:100%;min-height:40px;padding:2px;text-decoration:underline;text-decoration-color:#ffffff55;text-underline-offset:3px}
@@ -104,19 +104,19 @@ button.chip{min-height:36px}
   <div class="days" id="days"></div>
   <div class="fig"><svg id="chart"></svg></div>
   <div class="alert" id="alert"></div>
-  <table id="ftbl" class="ftbl"></table>
   <table id="tbl"></table>
+  <table id="ftbl" class="ftbl"></table>
   <div class="bottom">
     <div class="moon" id="moon"></div>
     <div class="next" id="next"></div>
   </div>
   <div class="status" id="status"></div>
   <h2>這個月在這裡可以釣什麼</h2>
-  <p class="note" style="margin:0 0 8px">潮汐圖上方的魚標誌是適合下竿的時段，點一下看魚種與釣法。</p>
+  <p class="note" style="margin:0 0 8px">上方「適釣魚種」表的黃點是適合下竿的時段，點魚名或黃點看魚種與釣法。</p>
   <div class="chips" id="fish"></div>
   <h2>其他季節</h2>
   <div class="chips" id="fishAll"></div>
-  <p class="note">魚標誌依魚種的棲地、地區、季節、偏好的潮段與時段判斷。左上角「適釣」分數依潮水流動快慢、日出日落前後、風速與浪高計算，僅供參考。浪高 2 公尺以上或風速 10.8 m/s（6 級）以上會標紅，請勿靠近岸邊礁石。潮汐來自中央氣象署潮汐預報（潮高以臺灣高程基準 TWVD 表示），天氣、風與浪來自 Open-Meteo，每 3 小時自動更新。前往前請確認是否為禁止垂釣或海巡管制區。</p>
+  <p class="note">適釣魚種表依魚種的棲地、地區、季節、偏好的潮段與時段判斷。左上角「適釣」分數依潮水流動快慢、日出日落前後、風速與浪高計算，僅供參考。浪高 2 公尺以上或風速 10.8 m/s（6 級）以上會標紅，請勿靠近岸邊礁石。潮汐來自中央氣象署潮汐預報（潮高以臺灣高程基準 TWVD 表示），天氣、風與浪來自 Open-Meteo，每 3 小時自動更新。前往前請確認是否為禁止垂釣或海巡管制區。</p>
 </div>
 <div class="nav"><button id="navSpot">換釣點</button><button id="navBook">魚種圖鑑</button><button id="navToday">回今天</button></div>
 <div class="sheet" id="sheet"><div id="sheetBody"></div></div>
@@ -228,13 +228,13 @@ const fishIcon=(x,y,n,bad)=>`<g transform="translate(${x} ${y})"><path d="M-13 0
 function drawChart(){
   const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!data)return;
   const D=data[day],sc=scores(D,day),T=D.h.map(x=>x.tide);
-  const L=38,R=10,top=104,bot=H-26,X=h=>L+(W-L-R)*h/24;
+  const L=38,R=10,top=70,bot=H-26,X=h=>L+(W-L-R)*h/24;
   const tv=T.filter(v=>v!=null),lo=tv.length?Math.min(...tv):-50,hi=tv.length?Math.max(...tv):50;
   const pad=(hi-lo)*.15+5,mn=lo-pad,mxv=hi+pad,Y=v=>bot-(v-mn)/(mxv-mn)*(bot-top);
   let o='';
-  // 適釣時段（淡淡的底色）
+  // 適釣時段（給下方魚種表使用）
   WINS=windows(D);
-  WINS.forEach(w=>{o+=`<rect x="${X(w.h0)}" y="${top-8}" width="${X(w.h1)-X(w.h0)}" height="${bot-top+8}" fill="${w.bad?'#ffffff08':'#ffd23f14'}"/>`});
+
   for(let h=0;h<=24;h+=3)o+=`<line x1="${X(h)}" y1="${top-8}" x2="${X(h)}" y2="${bot}" stroke="#ffffff30" stroke-dasharray="${h%6?'2 4':''}"/><text x="${X(h)}" y="${H-8}" fill="#fff" font-size="12" text-anchor="middle">${h}</text>`;
   const step=Math.max(20,Math.round((mxv-mn)/4/20)*20);
   for(let v=Math.ceil(mn/step)*step;v<=mxv;v+=step)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ffffff22"/><text x="${L-5}" y="${Y(v)+4}" fill="#fff" font-size="11" text-anchor="end">${(v/100).toFixed(1)}</text>`;
@@ -256,12 +256,8 @@ function drawChart(){
   const bar=(a,b,y,col,lab1,lab2,txt)=>{if(a==null&&b==null)return'';const x1=X(a??0),x2=X(b??24);
     return `<rect x="${x1}" y="${y}" width="${Math.max(0,x2-x1)}" height="18" rx="2" fill="${col}"/><text x="${x1+4}" y="${y+13}" font-size="11" fill="#fff">${lab1}</text><text x="${x2-4}" y="${y+13}" font-size="11" fill="#fff" text-anchor="end">${lab2}</text><text x="${(x1+x2)/2}" y="${y+13}" font-size="11" fill="#fff" text-anchor="middle">${txt}</text>`};
   const hh=d=>d?d.getHours()+d.getMinutes()/60:null;
-  o+=bar(hh(D.rise),hh(D.set),top-58,'#f2711c',hm(D.rise),hm(D.set),'白天');
+  o+=bar(hh(D.rise),hh(D.set),top-56,'#f2711c',hm(D.rise),hm(D.set),'白天');
   if(src!=='cwa'&&tv.length)o+=`<rect x="${L+6}" y="${bot-30}" width="170" height="22" rx="4" fill="#000a"/><text x="${L+14}" y="${bot-14}" fill="#ffd23f" font-size="12" font-weight="700">模型估算，潮時可能有誤差</text>`;
-  // 魚標誌（點選看說明）
-  WINS.forEach((w,i)=>{const x=(X(w.h0)+X(w.h1))/2;
-    o+=`<g data-w="${i}" role="button" aria-label="${w.h0}到${w.h1}時適合釣${w.fs.map(f=>f.name).join('、')}"><rect x="${x-22}" y="0" width="44" height="30" fill="transparent"/>${fishIcon(x,15,w.fs.length,w.bad)}</g>`});
-  if(!WINS.length&&FISH)o+=`<text x="${(L+W-R)/2}" y="19" fill="#ffffffaa" font-size="12" text-anchor="middle">這天在此釣點沒有特別推薦的時段</text>`;
   s.innerHTML=o;
 }
 function moonTimes(D){
