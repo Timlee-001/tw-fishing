@@ -1,0 +1,202 @@
+"""
+台灣釣況資料抓取（由 GitHub Actions 定時執行）
+
+- 潮汐：中央氣象署「潮汐預報－未來 1 個月」(F-A0021-001)，需要環境變數 CWA_KEY
+        取得每個鄉鎮的滿潮、乾潮時間與潮高，再用餘弦曲線補成逐時潮位。
+        若沒有金鑰或抓取失敗，改用 Open-Meteo 海洋模型的海平面高度（較不準，頁面會標示）。
+- 天氣、風、浪：Open-Meteo（免金鑰）
+- 輸出：docs/data.json（網頁讀這個檔案）
+"""
+import json, math, os, sys, time, urllib.request, urllib.parse
+from datetime import datetime, timedelta, timezone
+
+TW = timezone(timedelta(hours=8))
+ROOT = os.path.dirname(os.path.abspath(__file__))
+SPOTS = json.load(open(os.path.join(ROOT, "docs", "spots.json"), encoding="utf-8"))
+DAYS = 7
+
+
+def get_json(url, tries=3):
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "tw-fishing/1.0"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as e:
+            print(f"  讀取失敗（第 {i+1} 次）：{e}", file=sys.stderr)
+            time.sleep(3)
+    return None
+
+
+def norm(s):
+    return str(s or "").replace("台", "臺").replace(" ", "")
+
+
+def num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_time(s):
+    s = str(s).strip().replace("/", "-")
+    for fmt in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"):
+        try:
+            t = datetime.strptime(s.replace("+08:00", "+0800"), fmt)
+            return t if t.tzinfo else t.replace(tzinfo=TW)
+        except ValueError:
+            pass
+    return None
+
+
+# ---------- 氣象署潮汐 ----------
+def walk(o):
+    if isinstance(o, dict):
+        yield o
+        for v in o.values():
+            yield from walk(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from walk(v)
+
+
+def height_cm(ev):
+    """從一筆滿／乾潮資料取出潮高（公分），優先用臺灣高程基準 TWVD（和氣象署網頁圖相同）。"""
+    hs = ev.get("TideHeights") or ev.get("TideHeight") or {}
+    if not isinstance(hs, dict):
+        hs = {"x": hs}
+    for key in ("AboveTWVD", "AboveLocalMSL", "AboveChartDatum"):
+        if key in hs and num(hs[key]) is not None:
+            return num(hs[key]), key
+    for k, v in list(hs.items()) + list(ev.items()):
+        if "Above" in k and num(v) is not None:
+            return num(v), k
+    return None, None
+
+
+def cwa_locations(raw):
+    """整理成 {鄉鎮名: {lat, lon, events:[(時間, 滿/乾, 潮高)]}}"""
+    locs = {}
+    for d in walk(raw):
+        name = d.get("LocationName")
+        if not name:
+            continue
+        evs = []
+        for e in walk(d):
+            if "DateTime" in e and "Tide" in e:
+                t = parse_time(e["DateTime"])
+                h, _ = height_cm(e)
+                if t and h is not None and ("滿" in str(e["Tide"]) or "乾" in str(e["Tide"])):
+                    evs.append((t, "滿潮" if "滿" in str(e["Tide"]) else "乾潮", h))
+        if evs:
+            locs[norm(name)] = {"lat": num(d.get("Latitude")), "lon": num(d.get("Longitude")), "events": evs}
+    # 判斷單位：潮高若最大值小於 10，視為公尺，換成公分
+    allh = [abs(e[2]) for L in locs.values() for e in L["events"]]
+    if allh and max(allh) < 10:
+        for L in locs.values():
+            L["events"] = [(t, k, h * 100) for t, k, h in L["events"]]
+    for L in locs.values():
+        L["events"] = sorted(set(L["events"]))
+    return locs
+
+
+def match_location(spot, locs):
+    want = norm(spot["cwa"])
+    if want in locs:
+        return want
+    for k in locs:
+        if want in k or k in want:
+            return k
+    best, bd = None, 1e9
+    for k, L in locs.items():
+        if L["lat"] and L["lon"]:
+            dd = (L["lat"] - spot["lat"]) ** 2 + (L["lon"] - spot["lon"]) ** 2
+            if dd < bd:
+                best, bd = k, dd
+    return best if bd < 0.3 ** 2 else None  # 超過約 30 公里就不硬配
+
+
+def hourly_from_events(events, hours):
+    """滿乾潮之間用半個餘弦曲線連接，算出每個整點的潮高。"""
+    out = []
+    for t in hours:
+        v = None
+        for (t1, _, h1), (t2, _, h2) in zip(events, events[1:]):
+            if t1 <= t <= t2:
+                f = (t - t1).total_seconds() / max(1, (t2 - t1).total_seconds())
+                v = h1 + (h2 - h1) * (1 - math.cos(math.pi * f)) / 2
+                break
+        out.append(round(v, 1) if v is not None else None)
+    return out
+
+
+# ---------- 主程式 ----------
+def main():
+    now = datetime.now(TW)
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    hours = [start + timedelta(hours=i) for i in range(DAYS * 24)]
+
+    locs, cwa_ok = {}, False
+    key = os.environ.get("CWA_KEY", "").strip()
+    if key:
+        url = "https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-A0021-001?" + urllib.parse.urlencode({"Authorization": key, "format": "JSON"})
+        raw = get_json(url)
+        if raw:
+            os.makedirs(os.path.join(ROOT, "debug"), exist_ok=True)
+            # 留一小段原始資料，格式若有變可以對照
+            json.dump(raw, open(os.path.join(ROOT, "debug", "cwa_raw.json"), "w", encoding="utf-8"), ensure_ascii=False)
+            locs = cwa_locations(raw)
+            cwa_ok = bool(locs)
+            print(f"氣象署潮汐：取得 {len(locs)} 個地點")
+    else:
+        print("沒有設定 CWA_KEY，潮汐改用模型資料")
+
+    result = {"updated": now.strftime("%Y-%m-%d %H:%M"), "spots": {}}
+    for s in SPOTS:
+        print("處理", s["name"])
+        w = get_json("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
+            "latitude": s["lat"], "longitude": s["lon"],
+            "hourly": "temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,is_day",
+            "daily": "sunrise,sunset", "wind_speed_unit": "ms", "timezone": "Asia/Taipei", "forecast_days": DAYS}))
+        m = get_json("https://marine-api.open-meteo.com/v1/marine?" + urllib.parse.urlencode({
+            "latitude": s["sea_lat"], "longitude": s["sea_lon"],
+            "hourly": "wave_height,sea_level_height_msl", "timezone": "Asia/Taipei",
+            "forecast_days": DAYS, "cell_selection": "sea"}))
+        if not w:
+            continue
+        H = w["hourly"]
+        n = len(H["time"])
+        mh = (m or {}).get("hourly", {})
+        wave = mh.get("wave_height") or [None] * n
+
+        src, extremes, station = "model", [], None
+        tide = [None if v is None else round(v * 100, 1) for v in (mh.get("sea_level_height_msl") or [None] * n)]
+        if cwa_ok:
+            station = match_location(s, locs)
+            if station:
+                ev = locs[station]["events"]
+                tide = hourly_from_events(ev, hours[:n])
+                src = "cwa"
+                extremes = [{"time": t.strftime("%Y-%m-%d %H:%M"), "kind": k, "cm": round(h)} for t, k, h in ev
+                            if start <= t < start + timedelta(days=DAYS)]
+
+        days = []
+        for i, t in enumerate(H["time"]):
+            d = t[:10]
+            if not days or days[-1]["date"] != d:
+                k = len(days)
+                days.append({"date": d, "sunrise": w["daily"]["sunrise"][k], "sunset": w["daily"]["sunset"][k], "h": []})
+            days[-1]["h"].append({
+                "temp": H["temperature_2m"][i], "rain": H["precipitation"][i], "code": H["weather_code"][i],
+                "ws": H["wind_speed_10m"][i], "wd": H["wind_direction_10m"][i], "day": H["is_day"][i],
+                "wave": wave[i] if i < len(wave) else None, "tide": tide[i] if i < len(tide) else None})
+        result["spots"][s["id"]] = {"tide_source": src, "station": station, "extremes": extremes, "days": days}
+
+    out = os.path.join(ROOT, "docs", "data.json")
+    json.dump(result, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print("完成：", out, f"（{len(result['spots'])} 個釣點）")
+
+
+if __name__ == "__main__":
+    main()
