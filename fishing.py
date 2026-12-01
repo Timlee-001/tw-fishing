@@ -188,7 +188,20 @@ def main():
     M = multi("https://marine-api.open-meteo.com/v1/marine", [s["sea_lat"] for s in SPOTS], [s["sea_lon"] for s in SPOTS], {
         "hourly": "wave_height,sea_level_height_msl", "timezone": "Asia/Taipei", "forecast_days": DAYS})
 
-    result = {"updated": now.strftime("%Y-%m-%d %H:%M"), "spots": {}}
+    # 上一次的資料：天氣這次抓不到時沿用
+    old = {}
+    try:
+        prev = json.load(open(os.path.join(ROOT, "docs", "data.json"), encoding="utf-8"))
+        for sid, sp in prev.get("spots", {}).items():
+            for D in sp.get("days", []):
+                for hh, x in enumerate(D["h"]):
+                    if x.get("temp") is not None:
+                        old[(sid, D["date"], hh)] = x
+                if D.get("sunrise"):
+                    old[(sid, D["date"], "sun")] = (D["sunrise"], D["sunset"])
+    except Exception:
+        pass
+    result = {"updated": now.strftime("%Y-%m-%d %H:%M"), "spots": {}, "weather_ok": all(W)}
     for s, w, m in zip(SPOTS, W, M):
         if not w or "hourly" not in w:
             log(f"{s['name']}：這次沒有天氣資料，只放潮汐")
@@ -222,6 +235,20 @@ def main():
                 "temp": col("temperature_2m", i), "rain": col("precipitation", i), "code": col("weather_code", i),
                 "ws": col("wind_speed_10m", i), "wd": col("wind_direction_10m", i), "day": col("is_day", i),
                 "wave": wave[i] if i < len(wave) else None, "tide": tide[i] if i < len(tide) else None})
+        reused = 0
+        for D in days:
+            if not D.get("sunrise") and (s["id"], D["date"], "sun") in old:
+                D["sunrise"], D["sunset"] = old[(s["id"], D["date"], "sun")]
+            for hh, x in enumerate(D["h"]):
+                o = old.get((s["id"], D["date"], hh))
+                if x["temp"] is None and o:
+                    for k in ("temp", "rain", "code", "ws", "wd", "day", "wave"):
+                        x[k] = o.get(k)
+                    reused += 1
+                elif x["wave"] is None and o:
+                    x["wave"] = o.get("wave")
+        if reused:
+            log(f"{s['name']}：沿用上一次的天氣 {reused} 小時")
         result["spots"][s["id"]] = {"tide_source": src, "station": station, "extremes": extremes, "days": days}
 
         log(f"{s['name']}：潮汐來源 {src}{'（'+station+'）' if station else ''}")
