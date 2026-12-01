@@ -82,6 +82,9 @@ details.fcard summary::-webkit-details-marker{display:none}
 .filt button{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px}
 .filt button.on{border-color:var(--gold);color:var(--gold)}
 button.chip{min-height:36px}
+.maker{display:flex;flex-direction:column;align-items:center;gap:2px;margin:28px 0 8px;opacity:.9}
+.maker b{display:block;font-size:15px;letter-spacing:.05em;text-align:center}
+.maker small{display:block;font-size:12px;color:var(--mute);text-align:center}
 .ftbl{margin-top:14px}
 .ftbl caption{text-align:left;font-size:13px;color:var(--mute);padding:2px 2px 6px}
 .ftbl th{padding:0}
@@ -117,6 +120,7 @@ button.chip{min-height:36px}
   <h2>其他季節</h2>
   <div class="chips" id="fishAll"></div>
   <p class="note">適釣魚種表依魚種的棲地、地區、季節、偏好的潮段與時段判斷。左上角「適釣」分數依潮水流動快慢、日出日落前後、風速與浪高計算，僅供參考。浪高 2 公尺以上或風速 10.8 m/s（6 級）以上會標紅，請勿靠近岸邊礁石。潮汐來自中央氣象署潮汐預報（潮高以臺灣高程基準 TWVD 表示），天氣、風與浪來自 Open-Meteo，每 3 小時自動更新。前往前請確認是否為禁止垂釣或海巡管制區。</p>
+  <footer class="maker"><img src="muntjac.svg" alt="山羌釣魚" width="132" height="96"><div><b>山羌釣魚</b><small>製作</small></div></footer>
 </div>
 <div class="nav"><button id="navSpot">換釣點</button><button id="navBook">魚種圖鑑</button><button id="navToday">回今天</button></div>
 <div class="sheet" id="sheet"><div id="sheetBody"></div></div>

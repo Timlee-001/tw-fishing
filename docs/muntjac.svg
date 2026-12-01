@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 116" role="img" aria-label="山羌釣魚">
+  <!-- 水面 -->
+  <path d="M108 99q6-4 12 0t12 0 12 0 12 0" fill="none" stroke="#4da3ff" stroke-width="2" stroke-linecap="round"/>
+  <path d="M116 106q5-3 10 0t10 0 10 0" fill="none" stroke="#4da3ff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- 石頭 -->
+  <ellipse cx="58" cy="104" rx="38" ry="9" fill="#55647a"/>
+  <ellipse cx="52" cy="101" rx="24" ry="4" fill="#6b7b92"/>
+  <!-- 釣竿、釣線、浮標 -->
+  <line x1="66" y1="84" x2="148" y2="14" stroke="#d9b26a" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="148" y1="14" x2="148" y2="90" stroke="#ffffff" stroke-opacity=".6" stroke-width=".9"/>
+  <ellipse cx="148" cy="90" rx="3" ry="3.4" fill="#f2711c"/>
+  <ellipse cx="148" cy="94.5" rx="3" ry="2.6" fill="#ffffff"/>
+  <!-- 尾巴 -->
+  <ellipse cx="36" cy="76" rx="6" ry="4" fill="#9c5330" transform="rotate(-25 36 76)"/>
+  <ellipse cx="34" cy="78" rx="4" ry="2.2" fill="#f4e6cf" transform="rotate(-25 34 78)"/>
+  <!-- 身體 -->
+  <ellipse cx="60" cy="80" rx="26" ry="17" fill="#b5653a"/>
+  <ellipse cx="66" cy="88" rx="15" ry="7" fill="#e9c9a0"/>
+  <!-- 後腿（坐姿） -->
+  <ellipse cx="46" cy="91" rx="15" ry="8" fill="#9c5330"/>
+  <path d="M58 95l8 2" stroke="#3a2416" stroke-width="3" stroke-linecap="round"/>
+  <!-- 短角（在頭後面） -->
+  <path d="M90 36l2-10q1-4-2-6" fill="none" stroke="#efe3c8" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M90 36l-1-3" stroke="#9c5330" stroke-width="4" stroke-linecap="round"/>
+  <!-- 脖子與頭 -->
+  <path d="M68 70q6-14 18-24l8 6q-8 10-12 22z" fill="#b5653a"/>
+  <ellipse cx="92" cy="43" rx="15" ry="10" fill="#b5653a" transform="rotate(12 92 43)"/>
+  <ellipse cx="104" cy="48" rx="5.5" ry="4.6" fill="#c97a4b"/>
+  <circle cx="108.5" cy="48.5" r="2.2" fill="#2a1a10"/>
+  <!-- 山羌臉上的深色 V 紋 -->
+  <path d="M90 36.5l4 5.5M94.5 35.5l2.5 5" stroke="#6e3418" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="98" cy="42.5" r="2" fill="#1a1a1a"/>
+  <circle cx="98.7" cy="41.8" r=".7" fill="#ffffff"/>
+  <!-- 耳朵 -->
+  <ellipse cx="81" cy="34" rx="4.5" ry="9" fill="#9c5330" transform="rotate(-35 81 34)"/>
+  <ellipse cx="81.5" cy="34.5" rx="2.2" ry="5.5" fill="#e9c9a0" transform="rotate(-35 81.5 34.5)"/>
+  <!-- 前腳握竿 -->
+  <path d="M72 76q6-2 10-8" fill="none" stroke="#9c5330" stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="82.5" cy="67.5" rx="3.2" ry="2.6" fill="#3a2416"/>
+  <path d="M70 84v12" stroke="#9c5330" stroke-width="5" stroke-linecap="round"/>
+  <path d="M70 97h4" stroke="#3a2416" stroke-width="3" stroke-linecap="round"/>
+</svg>
