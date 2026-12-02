@@ -43,7 +43,16 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .days button{flex:none;scroll-snap-align:start;background:var(--panel);border:1px solid var(--line);border-radius:8px 8px 0 0;padding:8px 10px;min-height:44px;font-size:14px;white-space:nowrap}
 .days button.on{background:var(--chart);border-color:var(--chart);font-weight:700}
 .days em{font-style:normal;background:#fff;color:var(--chart);border-radius:3px;padding:0 4px;margin-left:5px;font-size:13px}
-.fig{position:relative;height:310px;background:linear-gradient(var(--chart),var(--chart2));border-radius:0 0 8px 8px}
+.hwrap{position:relative}
+.hs{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.hin{width:1108px}
+.hin table{width:1108px}
+.hin th{position:sticky;left:0;z-index:2;background:var(--bg)}
+.hin tr:nth-child(odd) th{background:var(--panel)}
+.yax{position:absolute;left:0;top:0;width:52px;height:310px;pointer-events:none}
+.cap{position:sticky;left:0;display:inline-block;font-size:13px;color:var(--mute);padding:14px 2px 6px}
+.hint{margin:4px 0 0;text-align:center;font-size:12px;color:var(--mute)}
+.fig{position:relative;height:310px;background:linear-gradient(var(--chart),var(--chart2))}
 .fig svg{position:absolute;inset:0;width:100%;height:100%}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;table-layout:fixed}
 th{width:52px;text-align:left;color:var(--mute);font-weight:400;font-size:13px;padding:6px 2px}
@@ -99,8 +108,7 @@ button.chip{min-height:36px}
 .maker{display:flex;flex-direction:column;align-items:center;gap:2px;margin:28px 0 8px;opacity:.9}
 .maker b{display:block;font-size:15px;letter-spacing:.05em;text-align:center}
 .maker small{display:block;font-size:12px;color:var(--mute);text-align:center}
-.ftbl{margin-top:14px}
-.ftbl caption{text-align:left;font-size:13px;color:var(--mute);padding:2px 2px 6px}
+.ftbl{margin-top:0}
 .ftbl th{padding:0}
 .ftbl th button{background:none;border:0;color:var(--ink);font-size:13px;line-height:1.2;text-align:left;width:100%;min-height:40px;padding:2px;text-decoration:underline;text-decoration-color:#ffffff55;text-underline-offset:3px}
 .ftbl td{padding:0}
@@ -119,10 +127,17 @@ button.chip{min-height:36px}
     <button class="spot" id="spotBtn"><strong id="spotName">載入中…</strong><small id="spotSub">點這裡換釣點</small></button>
   </div>
   <div class="days" id="days"></div>
-  <div class="fig"><svg id="chart"></svg></div>
+  <div class="hwrap">
+    <div class="hs" id="hs"><div class="hin">
+      <div class="fig"><svg id="chart"></svg></div>
+      <table id="tbl"></table>
+      <div class="cap" id="fcap"></div>
+      <table id="ftbl" class="ftbl"></table>
+    </div></div>
+    <svg id="yax" class="yax" aria-hidden="true"></svg>
+  </div>
+  <p class="hint">← 左右滑動看 24 小時 →</p>
   <div class="alert" id="alert"></div>
-  <table id="tbl"></table>
-  <table id="ftbl" class="ftbl"></table>
   <div class="bottom">
     <div class="moon" id="moon"></div>
     <div class="next" id="next"></div>
@@ -141,7 +156,7 @@ button.chip{min-height:36px}
 
 <script>
 {
-let SPOTS=[],ALL=null,FISH=null,WINS=[],SLOTS=[];
+let SPOTS=[],ALL=null,FISH=null,WINS=[],SLOTS=[],lastScrolled='';
 const WK='日一二三四五六',DIR=['北','北北東','東北','東北東','東','東南東','東南','南南東','南','南南西','西南','西南西','西','西北西','西北','北北西'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -230,14 +245,14 @@ function speciesHere(mon,sp=SPOTS[spot]){
 function windows(D){
   const M=tideModel(D);if(!M||!FISH)return[];
   const mon=+D.date.slice(5,7),cand=speciesHere(mon),out=[];SLOTS=[];
-  for(let s=0;s<8;s++){ // 每 3 小時一格，對齊下方逐時表
-    const h0=3*s,c=h0+1.5,ph=phaseAt(M,c),tm=timeAt(D,c),fs=cand.filter(f=>f.tide.includes(ph)&&f.time.includes(tm));
+  for(let s=0;s<24;s++){ // 每小時一格，對齊下方逐時表
+    const h0=s,c=h0+.5,ph=phaseAt(M,c),tm=timeAt(D,c),fs=cand.filter(f=>f.tide.includes(ph)&&f.time.includes(tm));
     const key=fs.map(f=>f.id).join(',');
-    const bad=D.h.slice(h0,h0+3).some(x=>x.wave>=2||x.ws>=10.8);
+    const bad=D.h.slice(h0,h0+1).some(x=>x.wave>=2||x.ws>=10.8);
     SLOTS.push({h0,ids:new Set(fs.map(f=>f.id)),bad,w:fs.length?(out.length&&out[out.length-1].key===key&&out[out.length-1].h1===h0?out.length-1:out.length):-1});
     const last=out[out.length-1];
-    if(key&&last&&last.key===key&&last.h1===h0){last.h1=h0+3;last.ph.add(ph);last.tm.add(tm);last.bad=last.bad||bad}
-    else if(key)out.push({key,fs,h0,h1:h0+3,ph:new Set([ph]),tm:new Set([tm]),bad});
+    if(key&&last&&last.key===key&&last.h1===h0){last.h1=h0+1;last.ph.add(ph);last.tm.add(tm);last.bad=last.bad||bad}
+    else if(key)out.push({key,fs,h0,h1:h0+1,ph:new Set([ph]),tm:new Set([tm]),bad});
   }
   return out;
 }
@@ -246,17 +261,19 @@ const fishIcon=(x,y,n,bad)=>`<g transform="translate(${x} ${y})"><path d="M-13 0
 function drawChart(){
   const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!data)return;
   const D=data[day],sc=scores(D,day),T=D.h.map(x=>x.tide);
-  const L=38,R=10,top=46,bot=H-26,X=h=>L+(W-L-R)*h/24;
+  const L=52,R=0,CW=(W-L)/24,top=46,bot=H-26,X=h=>L+CW*(h+.5);
   const tv=T.filter(v=>v!=null),lo=tv.length?Math.min(...tv):-50,hi=tv.length?Math.max(...tv):50;
   const pad=(hi-lo)*.15+5,mn=lo-pad,mxv=hi+pad,Y=v=>bot-(v-mn)/(mxv-mn)*(bot-top);
   let o='';
   // 適釣時段（給下方魚種表使用）
   WINS=windows(D);
 
-  for(let h=0;h<=24;h+=3)o+=`<line x1="${X(h)}" y1="${top-8}" x2="${X(h)}" y2="${bot}" stroke="#ffffff30" stroke-dasharray="${h%6?'2 4':''}"/><text x="${X(h)}" y="${H-8}" fill="#fff" font-size="12" text-anchor="middle">${h}</text>`;
-  const step=Math.max(20,Math.round((mxv-mn)/4/20)*20);
-  for(let v=Math.ceil(mn/step)*step;v<=mxv;v+=step)o+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ffffff22"/><text x="${L-5}" y="${Y(v)+4}" fill="#fff" font-size="11" text-anchor="end">${(v/100).toFixed(1)}</text>`;
-  o+=`<text x="4" y="${top-14}" fill="#fff" font-size="10">公尺</text>`;
+  // 每小時一條格線（每 3 小時較明顯）與時刻
+  for(let h=0;h<24;h++)o+=`<line x1="${X(h)}" y1="${top-8}" x2="${X(h)}" y2="${bot}" stroke="${h%3?'#ffffff14':'#ffffff30'}"/><text x="${X(h)}" y="${H-8}" fill="${h%3?'#ffffffaa':'#fff'}" font-size="12" text-anchor="middle">${h}</text>`;
+  const step=Math.max(20,Math.round((mxv-mn)/4/20)*20);let ya='';
+  for(let v=Math.ceil(mn/step)*step;v<=mxv;v+=step){o+=`<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ffffff22"/>`;ya+=`<text x="${L-6}" y="${Y(v)+4}" fill="#fff" font-size="11" text-anchor="end">${(v/100).toFixed(1)}</text>`}
+  // 固定在左邊不跟著滑的縱軸
+  $('yax').innerHTML=`<defs><linearGradient id="yg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d63c9"/><stop offset="1" stop-color="#164f9f"/></linearGradient></defs><rect width="${L}" height="${H}" fill="url(#yg)"/><line x1="${L-.5}" x2="${L-.5}" y1="${top-8}" y2="${bot}" stroke="#ffffff40"/><text x="6" y="${top-14}" fill="#fff" font-size="10">公尺</text>${ya}`;
 
   // 潮位線
   const hh=d=>d?d.getHours()+d.getMinutes()/60:null;
@@ -265,10 +282,10 @@ function drawChart(){
     o+=`<line x1="${x}" y1="${top-8}" x2="${x}" y2="${bot}" stroke="#ffe696" stroke-opacity=".45" stroke-width="1.2"/><text x="${x}" y="${top-24}" fill="#c3d6f5" font-size="9" text-anchor="middle">${t} ${hm(d)}</text>`});
   const M=tideModel(D);
   if(tv.length&&M){const pts=[];
-    for(let m=0;m<=1440;m+=10){const v=M.f(m/60);if(v!=null)pts.push([X(m/60),Y(v)])}
+    for(let m=-30;m<=1410;m+=10){const v=M.f(m/60);if(v!=null)pts.push([X(m/60),Y(v)])}
     o+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#c9ff6b" stroke-width="2.5"/>`;
     // 滿乾潮標示
-    const lab=(x,v,up,t)=>`<circle cx="${x}" cy="${Y(v)}" r="3.5" fill="#fff"/><text x="${Math.min(W-R-30,Math.max(L+30,x))}" y="${Y(v)+(up?-22:18)}" fill="#fff" font-size="11" text-anchor="middle" font-weight="700"><tspan x="${Math.min(W-R-30,Math.max(L+30,x))}">${up?'滿潮':'乾潮'} ${t}</tspan><tspan x="${Math.min(W-R-30,Math.max(L+30,x))}" dy="13">${(v/100).toFixed(2)}m</tspan></text>`;
+    const lab=(x,v,up,t)=>{const tx=Math.min(W-34,Math.max(L+34,x));return `<circle cx="${x}" cy="${Y(v)}" r="3.5" fill="#fff"/><text x="${tx}" y="${Y(v)+(up?-22:18)}" fill="#fff" font-size="11" text-anchor="middle" font-weight="700"><tspan x="${tx}">${up?'滿潮':'乾潮'} ${t}</tspan><tspan x="${tx}" dy="13">${(v/100).toFixed(2)}m</tspan></text>`};
     const ex=ext.filter(e=>e.time.slice(0,10)===D.date);
     if(ex.length)ex.forEach(e=>{const hh=+e.time.slice(11,13)+e.time.slice(14,16)/60;o+=lab(X(hh),e.cm,e.kind==='滿潮',e.time.slice(11))});
     else T.forEach((v,h)=>{const p=T[h-1],n=T[h+1];if(v==null||p==null||n==null)return;
@@ -299,9 +316,12 @@ function render(){
   $('bi').textContent=dayBI(day).toFixed(1);
   drawChart();
   fishTable();
-  const D=data[day],cols=[0,3,6,9,12,15,18,21].map(i=>D.h[i]);
+  if(lastScrolled!==spot+':'+day){lastScrolled=spot+':'+day;
+    const hs=$('hs'),cw=(hs.scrollWidth-52)/24,nowH=new Date(Date.now()+8*36e5).getUTCHours();
+    hs.scrollLeft=day===0?Math.max(0,cw*(nowH-1)):Math.max(0,cw*5);}
+  const D=data[day],cols=D.h.slice(0,24);
   const row=(lab,f)=>`<tr><th>${lab}</th>${cols.map(f).join('')}</tr>`;
-  $('tbl').innerHTML=`<tr><th>時刻</th>${[0,3,6,9,12,15,18,21].map(h=>`<td>${h}時</td>`).join('')}</tr>`+
+  $('tbl').innerHTML=`<tr><th>時刻</th>${cols.map((x,h)=>`<td>${h}時</td>`).join('')}</tr>`+
     row('天氣',x=>`<td>${x.code==null?'–':icon(x.code,x.day)}</td>`)+
     row('氣溫',x=>`<td>${x.temp==null?'–':Math.round(x.temp)+'°'}</td>`)+
     row('雨量',x=>`<td>${x.rain==null?'–':(+x.rain).toFixed(x.rain>=1?0:1)}</td>`)+
@@ -348,11 +368,12 @@ function fcard(f,open,why){
   return open===null?`<div class="fcard" id="f-${f.id}">${head}${body}</div>`:`<details class="fcard" id="f-${f.id}"${open?' open':''}><summary>${head}</summary>${body}</details>`;
 }
 function fishTable(){
-  const t=$('ftbl');if(!FISH||!SLOTS.length){t.innerHTML='';return}
+  const t=$('ftbl'),cap=$('fcap');if(!FISH||!SLOTS.length){t.innerHTML='';cap.textContent='';return}
   const cnt={};SLOTS.forEach(sl=>sl.ids.forEach(id=>cnt[id]=(cnt[id]||0)+1));
   const list=FISH.species.filter(f=>cnt[f.id]).sort((a,b)=>cnt[b.id]-cnt[a.id]);
-  if(!list.length){t.innerHTML='<caption>這天在此釣點沒有特別推薦的時段</caption>';return}
-  t.innerHTML='<caption>適釣魚種（黃點＝適合時段，點魚名或黃點看說明）</caption>'+
+  if(!list.length){t.innerHTML='';cap.textContent='這天在此釣點沒有特別推薦的時段';return}
+  cap.textContent='適釣魚種（黃點＝適合時段，點魚名或黃點看說明）';
+  t.innerHTML=
     `<tr class="hd"><th></th>${SLOTS.map(sl=>`<td>${sl.h0}時</td>`).join('')}</tr>`+
     list.map(f=>`<tr><th><button data-sp="${f.id}">${esc(f.name)}</button></th>${SLOTS.map(sl=>`<td>${sl.ids.has(f.id)?`<button data-sw="${sl.w}" aria-label="${sl.h0}時起適合釣${esc(f.name)}"><span class="dot${sl.bad?' bad':''}"></span></button>`:''}</td>`).join('')}</tr>`).join('');
   t.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>openFish(b.dataset.sp));
@@ -361,7 +382,7 @@ function fishTable(){
 function openFish(id){
   const f=FISH.species.find(x=>x.id===id),D=data[day],d=new Date(D.date+'T12:00:00+08:00');
   const sl=SLOTS.filter(x=>x.ids.has(id)),rng=[];
-  sl.forEach(x=>{const l=rng[rng.length-1];if(l&&l[1]===x.h0)l[1]=x.h0+3;else rng.push([x.h0,x.h0+3])});
+  sl.forEach(x=>{const l=rng[rng.length-1];if(l&&l[1]===x.h0)l[1]=x.h0+1;else rng.push([x.h0,x.h0+1])});
   const p=n=>String(n).padStart(2,'0')+':00';
   const why=`${d.getMonth()+1}/${d.getDate()} 適合時段：${rng.map(r=>p(r[0])+'–'+p(r[1])).join('、')}`;
   $('sheetBody').innerHTML=sheetTop(`${esc(f.name)}　${esc(SPOTS[spot].name)}`)+
