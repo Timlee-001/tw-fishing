@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://timlee-001.github.io/tw-fishing/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="山羌釣魚">
 <meta name="theme-color" content="#0b1424">
-<meta name="app-version" content="20261202165817">
+<meta name="app-version" content="20261202170108">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -112,8 +112,9 @@ h2{font-size:17px;margin:22px 0 8px}
 .chip.on{border-color:var(--gold);color:var(--gold)}
 .note{color:var(--mute);font-size:13px;margin-top:14px}
 .status{font-size:13px;color:var(--mute);margin:6px 0}
-.infowrap{text-align:center;margin:14px 0 4px}
-.infobtn{background:none;border:1px solid var(--line);border-radius:999px;color:var(--mute);font-size:13px;min-height:36px;padding:4px 16px}
+.wrap{position:relative}
+.head{padding-right:64px}
+.infobtn{position:absolute;top:8px;right:10px;z-index:4;background:none;border:1px solid var(--line);border-radius:999px;color:var(--mute);font-size:11px;min-height:28px;padding:2px 9px}
 .info.closed{display:none}
 .sheet{position:fixed;inset:0;background:#000a;display:none;z-index:9}
 .sheet.on{display:block}
@@ -162,6 +163,7 @@ button.chip{min-height:36px}
 </head>
 <body>
 <div class="wrap">
+  <button class="infobtn" id="infoBtn">資料說明</button>
   <div class="head">
     <button class="bi" id="biBox" aria-label="適釣分數說明"><b id="biLab">適釣</b><span id="bi">–</span></button>
     <button class="spot" id="spotBtn"><strong id="spotName">載入中…</strong><small id="spotSub">點這裡換釣點</small></button>
@@ -191,7 +193,6 @@ button.chip{min-height:36px}
   <div class="hs" id="hs2"><div class="hin"><table id="ftbl" class="ftbl"></table></div></div>
   <div class="pan" id="pMonth"><p class="pnote">這個月在這個釣點可以釣的魚，點魚名看圖鑑。</p><div class="chips" id="fish"></div></div>
   <div class="pan" id="pOther"><p class="pnote">這個釣點其他季節的魚與月份，點魚名看圖鑑。</p><div class="chips" id="fishAll"></div></div>
-  <div class="infowrap"><button class="infobtn" id="infoBtn" aria-expanded="false" aria-controls="info">資料說明 ▸</button></div>
   <div id="info" class="info closed">
   <div class="status" id="status"></div>
   <p class="note">適釣魚種表依魚種的棲地、地區、季節、偏好的潮段與時段判斷。左上角「適釣」分數依潮水流動快慢、日出日落前後、風速與浪高計算，僅供參考。浪高 2 公尺以上或風速 10.8 m/s（6 級）以上會標紅，請勿靠近岸邊礁石。潮汐來自中央氣象署潮汐預報（潮高以臺灣高程基準 TWVD 表示），天氣、風與浪來自 Open-Meteo，每 3 小時自動更新。前往前請確認是否為禁止垂釣或海巡管制區。</p>
@@ -590,7 +591,7 @@ setTimeout(checkUpdate,3000);
 setInterval(()=>{if(data&&day===0)drawChart()},60000);
 $('fishSel').onclick=openPicker;
 document.querySelectorAll('#tabs [data-p]').forEach(b=>b.onclick=()=>{panel=panel===b.dataset.p?'':b.dataset.p;try{localStorage.setItem('panel',panel)}catch(e){}applyPanels()});
-$('infoBtn').onclick=()=>{const c=$('info').classList.toggle('closed');$('infoBtn').textContent=c?'資料說明 ▸':'資料說明 ▾';$('infoBtn').setAttribute('aria-expanded',!c)};
+$('infoBtn').onclick=()=>{$('sheetBody').innerHTML=sheetTop('資料說明')+`<div class="status">${esc($('status').textContent)}</div><p class="note">${esc(document.querySelector('#info .note').textContent)}</p><button class="btmbtn" data-close>關閉</button>`;$('sheet').className='sheet on';$('sheetBody').scrollTop=0};
 {let lock=false;const sync=(a,b)=>a.addEventListener('scroll',()=>{if(lock)return;lock=true;b.scrollLeft=a.scrollLeft;requestAnimationFrame(()=>lock=false)},{passive:true});sync($('hs'),$('hs2'));sync($('hs2'),$('hs'));}
 $('spotBtn').onclick=openSheet;$('navSpot').onclick=openSheet;
 $('navToday').onclick=()=>{day=0;lastScrolled='';render()};
