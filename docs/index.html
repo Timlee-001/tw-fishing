@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://timlee-001.github.io/tw-fishing/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="山羌釣魚">
 <meta name="theme-color" content="#0b1424">
-<meta name="app-version" content="20261202171603">
+<meta name="app-version" content="20261202172024">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -67,9 +67,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .hin th{position:sticky;left:0;z-index:2;background:var(--bg)}
 .hin tr:nth-child(odd) th{background:var(--panel)}
 .yax{position:absolute;left:0;top:0;width:52px;height:340px;pointer-events:none}
-.sfig{position:relative;height:64px;background:#123e7d;border-top:1px solid #ffffff22}
+.sfig{position:relative;height:110px;background:#123e7d;border-top:1px solid #ffffff22}
 .sfig svg{position:absolute;inset:0;width:100%;height:100%}
-.syax{position:absolute;left:0;top:340px;width:52px;height:64px;pointer-events:none}
+.syax{position:absolute;left:0;top:340px;width:52px;height:110px;pointer-events:none}
 .sfig.off,.syax.off{display:none}
 .cap{position:sticky;left:0;display:inline-flex;align-items:center;gap:6px;margin:10px 0 6px;min-height:40px;padding:6px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;color:var(--ink)}
 .cap b{color:var(--gold)}
@@ -398,9 +398,9 @@ function drawScore(D,X,L,W){
   const wrap=$('sfig'),ax=$('syax'),s2=$('schart');
   const sf=FISH&&selFish&&FISH.species.find(f=>f.id===selFish),fsc=sf&&fishScores(D,sf);
   wrap.classList.toggle('off',!fsc);ax.classList.toggle('off',!fsc);if(!fsc){s2.innerHTML='';ax.innerHTML='';return}
-  const H=s2.clientHeight||64,t=9,b=H-7,Ys=v=>b-(v/10)*(b-t);let o='';
+  const H=s2.clientHeight||110,t=10,b=H-8,Ys=v=>b-(v/10)*(b-t);let o='';
   for(let h=0;h<24;h++)o+=`<line x1="${X(h)}" y1="${t}" x2="${X(h)}" y2="${b}" stroke="${h%3?'#ffffff10':'#ffffff22'}"/>`;
-  o+=`<line x1="${L}" x2="${W}" y1="${Ys(5)}" y2="${Ys(5)}" stroke="#ffffff22" stroke-dasharray="3 4"/>`;
+  [2.5,5,7.5].forEach(v=>{o+=`<line x1="${L}" x2="${W}" y1="${Ys(v)}" y2="${Ys(v)}" stroke="#ffffff${v===5?'2a':'14'}" stroke-dasharray="3 4"/>`});
   const P=fsc.map((v,h)=>[X(h),Ys(v)]),cl=y=>Math.min(b,Math.max(t,y));let d=`M${P[0][0]} ${P[0][1]}`;
   for(let i=0;i<P.length-1;i++){const p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2;
     d+=` C${p1[0]+(p2[0]-p0[0])/6} ${cl(p1[1]+(p2[1]-p0[1])/6)},${p2[0]-(p3[0]-p1[0])/6} ${cl(p2[1]-(p3[1]-p1[1])/6)},${p2[0]} ${p2[1]}`}
@@ -409,7 +409,7 @@ function drawScore(D,X,L,W){
   if(D.date===tz.toISOString().slice(0,10)){const x=X(tz.getUTCHours()+tz.getUTCMinutes()/60);o+=`<line x1="${x}" y1="${t-4}" x2="${x}" y2="${b+4}" stroke="#ff7a7a" stroke-width="2"/>`}
   s2.innerHTML=o;
   ax.innerHTML=`<rect width="${L}" height="${H}" fill="#123e7d"/><line x1="${L-.5}" x2="${L-.5}" y1="${t}" y2="${b}" stroke="#ffd23f88"/>`+
-    `<text x="4" y="${H/2+4}" fill="#ffd23f" font-size="11" font-weight="700">分數</text>`+
+    `<text x="4" y="${Ys(7.5)+4}" fill="#ffd23f" font-size="11" font-weight="700">分數</text>`+
     [10,5,0].map(v=>`<text x="${L-5}" y="${Ys(v)+4}" fill="#ffd23f" font-size="11" font-weight="700" text-anchor="end">${v}</text>`).join('');
 }
 function moonTimes(D){
