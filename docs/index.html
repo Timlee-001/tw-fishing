@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://timlee-001.github.io/tw-fishing/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="山羌釣魚">
 <meta name="theme-color" content="#0b1424">
-<meta name="app-version" content="20261202170310">
+<meta name="app-version" content="20261202170747">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -572,7 +572,7 @@ function openCal(){
   $('sheetBody').innerHTML=sheetTop(`30 天月曆・${esc(SPOTS[spot].name)}`)+
     `<p class="note" style="margin:4px 0">${ds0.f?`${esc(ds0.f.name)}每天的分數（當天最好 6 小時平均）`:'每天的全日適釣分數'}。顏色越黃代表這 30 天裡相對越好，點一天就跳過去。</p>`+
     `<div class="cal">${'日一二三四五六'.split('').map(w=>`<div class="wk">${w}</div>`).join('')}${'<div></div>'.repeat(pad)}${cells.join('')}</div>`+
-    `<div class="legend">低<span></span>高</div><button class="btmbtn" data-close>關閉</button>`;
+    `<div class="legend">低<span></span>高</div>`;
   $('sheet').className='sheet on';$('sheetBody').scrollTop=0;
   $('sheetBody').querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>{day=+b.dataset.cd;$('sheet').className='sheet';render();scrollTo({top:0,behavior:'smooth'})});
 }
