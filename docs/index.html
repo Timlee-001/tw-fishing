@@ -50,7 +50,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .hin th{position:sticky;left:0;z-index:2;background:var(--bg)}
 .hin tr:nth-child(odd) th{background:var(--panel)}
 .yax{position:absolute;left:0;top:0;width:52px;height:340px;pointer-events:none}
-.cap{position:sticky;left:0;display:inline-block;font-size:13px;color:var(--mute);padding:14px 2px 6px}
+.cap{position:sticky;left:0;display:inline-flex;align-items:center;gap:6px;margin:10px 0 6px;min-height:40px;padding:6px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;color:var(--ink)}
+.cap b{color:var(--gold)}
+.cap small{color:var(--mute);font-size:12px}
+.ftbl.closed{display:none}
 .hint{margin:4px 0 0;text-align:center;font-size:12px;color:var(--mute)}
 .fig{position:relative;height:340px;background:linear-gradient(var(--chart),var(--chart2))}
 .fig svg{position:absolute;inset:0;width:100%;height:100%}
@@ -131,7 +134,7 @@ button.chip{min-height:36px}
     <div class="hs" id="hs"><div class="hin">
       <div class="fig"><svg id="chart"></svg></div>
       <table id="tbl"></table>
-      <div class="cap" id="fcap"></div>
+      <button class="cap" id="fcap" aria-expanded="false" aria-controls="ftbl"></button>
       <table id="ftbl" class="ftbl"></table>
     </div></div>
     <svg id="yax" class="yax" aria-hidden="true"></svg>
@@ -156,7 +159,8 @@ button.chip{min-height:36px}
 
 <script>
 {
-let SPOTS=[],ALL=null,FISH=null,WINS=[],SLOTS=[],lastScrolled='';
+let SPOTS=[],ALL=null,FISH=null,WINS=[],SLOTS=[],lastScrolled='',fOpen=false;
+try{fOpen=localStorage.getItem('fishOpen')==='1'}catch(e){}
 const WK='日一二三四五六',DIR=['北','北北東','東北','東北東','東','東南東','東南','南南東','南','南南西','西南','西南西','西','西北西','西北','北北西'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -370,11 +374,14 @@ function fcard(f,open,why){
   return open===null?`<div class="fcard" id="f-${f.id}">${head}${body}</div>`:`<details class="fcard" id="f-${f.id}"${open?' open':''}><summary>${head}</summary>${body}</details>`;
 }
 function fishTable(){
-  const t=$('ftbl'),cap=$('fcap');if(!FISH||!SLOTS.length){t.innerHTML='';cap.textContent='';return}
+  const t=$('ftbl'),cap=$('fcap');if(!FISH||!SLOTS.length){t.innerHTML='';cap.style.display='none';return}
+  cap.style.display='';
   const cnt={};SLOTS.forEach(sl=>sl.ids.forEach(id=>cnt[id]=(cnt[id]||0)+1));
   const list=FISH.species.filter(f=>cnt[f.id]).sort((a,b)=>cnt[b.id]-cnt[a.id]);
-  if(!list.length){t.innerHTML='';cap.textContent='這天在此釣點沒有特別推薦的時段';return}
-  cap.textContent='適釣魚種（黃點＝適合時段，點魚名或黃點看說明）';
+  if(!list.length){t.innerHTML='';cap.innerHTML='這天在此釣點沒有特別推薦的時段';cap.disabled=true;return}
+  cap.disabled=false;
+  cap.innerHTML=fOpen?`<b>▾</b>適釣魚種<small>黃點＝適合時段，點魚名或黃點看說明</small>`:`<b>▸</b>適釣魚種（${list.length} 種）<small>${list.map(f=>esc(f.name)).join('、')}</small>`;
+  cap.setAttribute('aria-expanded',fOpen);t.classList.toggle('closed',!fOpen);
   t.innerHTML=
     `<tr class="hd"><th></th>${SLOTS.map(sl=>`<td>${sl.h0}時</td>`).join('')}</tr>`+
     list.map(f=>`<tr><th><button data-sp="${f.id}">${esc(f.name)}</button></th>${SLOTS.map(sl=>`<td>${sl.ids.has(f.id)?`<button data-sw="${sl.w}" aria-label="${sl.h0}時起適合釣${esc(f.name)}"><span class="dot${sl.bad?' bad':''}"></span></button>`:''}</td>`).join('')}</tr>`).join('');
@@ -418,6 +425,7 @@ function openBook(mode,focus){
 $('sheetBody').addEventListener('click',e=>{if(e.target.closest('[data-close]'))$('sheet').className='sheet';else if(e.target.closest('[data-book]'))openBook('here')});
 $('navBook').onclick=()=>openBook('here');
 $('chart').addEventListener('click',e=>{const g=e.target.closest('[data-w]');if(g)openWin(+g.dataset.w)});
+$('fcap').onclick=()=>{fOpen=!fOpen;try{localStorage.setItem('fishOpen',fOpen?'1':'0')}catch(e){}fishTable()};
 $('spotBtn').onclick=openSheet;$('navSpot').onclick=openSheet;
 $('navToday').onclick=()=>{day=0;render()};
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').className='sheet'};
