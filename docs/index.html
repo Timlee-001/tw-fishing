@@ -94,6 +94,9 @@ h2{font-size:17px;margin:22px 0 8px}
 .chip.on{border-color:var(--gold);color:var(--gold)}
 .note{color:var(--mute);font-size:13px;margin-top:14px}
 .status{font-size:13px;color:var(--mute);margin:6px 0}
+.infowrap{text-align:center;margin:14px 0 4px}
+.infobtn{background:none;border:1px solid var(--line);border-radius:999px;color:var(--mute);font-size:13px;min-height:36px;padding:4px 16px}
+.info.closed{display:none}
 .sheet{position:fixed;inset:0;background:#000a;display:none;z-index:9}
 .sheet.on{display:block}
 .sheet>div{position:absolute;left:0;right:0;bottom:0;max-height:80vh;overflow:auto;background:var(--panel);border-radius:14px 14px 0 0;padding:14px 14px 30px;max-width:560px;margin:0 auto}
@@ -169,8 +172,11 @@ button.chip{min-height:36px}
     <div class="moon" id="moon"></div>
     <div class="next" id="next"></div>
   </div>
+  <div class="infowrap"><button class="infobtn" id="infoBtn" aria-expanded="false" aria-controls="info">資料說明 ▸</button></div>
+  <div id="info" class="info closed">
   <div class="status" id="status"></div>
   <p class="note">適釣魚種表依魚種的棲地、地區、季節、偏好的潮段與時段判斷。左上角「適釣」分數依潮水流動快慢、日出日落前後、風速與浪高計算，僅供參考。浪高 2 公尺以上或風速 10.8 m/s（6 級）以上會標紅，請勿靠近岸邊礁石。潮汐來自中央氣象署潮汐預報（潮高以臺灣高程基準 TWVD 表示），天氣、風與浪來自 Open-Meteo，每 3 小時自動更新。前往前請確認是否為禁止垂釣或海巡管制區。</p>
+  </div>
   <footer class="maker"><img src="muntjac.svg" alt="山羌釣魚" width="132" height="96"><div><b>山羌釣魚</b><small>Tim製作</small></div></footer>
 </div>
 <div class="nav"><button id="navSpot">換釣點</button><button id="navBook">魚種圖鑑</button><button id="navToday">回今天</button></div>
@@ -508,6 +514,7 @@ function openRules(){
 }
 $('fishSel').onclick=openPicker;
 document.querySelectorAll('#tabs [data-p]').forEach(b=>b.onclick=()=>{panel=panel===b.dataset.p?'':b.dataset.p;try{localStorage.setItem('panel',panel)}catch(e){}applyPanels()});
+$('infoBtn').onclick=()=>{const c=$('info').classList.toggle('closed');$('infoBtn').textContent=c?'資料說明 ▸':'資料說明 ▾';$('infoBtn').setAttribute('aria-expanded',!c)};
 $('spotBtn').onclick=openSheet;$('navSpot').onclick=openSheet;
 $('navToday').onclick=()=>{day=0;render()};
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').className='sheet'};
