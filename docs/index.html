@@ -56,6 +56,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .cap small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .ftbl.closed{display:none}
 .fsel{position:absolute;left:6px;top:262px;z-index:3;min-height:36px;padding:4px 12px;border-radius:999px;background:#0b1424d9;border:1px solid var(--gold);color:var(--gold);font-size:13px;font-weight:700;max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.itag{margin-left:8px;background:none;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:2px 10px;min-height:30px;font-size:13px;vertical-align:middle}
+.btmbtn{display:block;width:100%;margin:16px 0 4px;min-height:48px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:16px}
+.rules{margin:8px 0;padding-left:1.2em;font-size:15px;line-height:1.7}
+.rules b{color:var(--gold)}
 .fsel.off{border-color:#ffffff55;color:#fff}
 .hint{margin:4px 0 0;text-align:center;font-size:12px;color:var(--mute)}
 .fig{position:relative;height:340px;background:linear-gradient(var(--chart),var(--chart2))}
@@ -322,7 +326,6 @@ function drawChart(){
   // 選定魚種的適釣分數曲線（0–10，對應時間）
   const sf=FISH&&selFish&&FISH.species.find(f=>f.id===selFish),fsc=sf&&fishScores(D,sf);
   if(fsc){const Ys=v=>bot-(v/10)*(bot-top),P=fsc.map((v,h)=>[X(h),Ys(v)]);
-    o+=`<path d="M${X(0)} ${bot} L${P.map(p=>p.join(' ')).join(' L')} L${X(23)} ${bot}Z" fill="#ffd23f" fill-opacity=".16"/>`;
     o+=`<polyline points="${P.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#ffd23f" stroke-width="2" stroke-linejoin="round"/>`;
     fsc.forEach((v,h)=>{o+=`<circle cx="${X(h)}" cy="${Ys(v)}" r="2.6" fill="#ffd23f"/><text x="${X(h)}" y="${Ys(v)-6}" fill="#ffe9a0" font-size="10" text-anchor="middle" font-weight="700">${Math.round(v)}</text>`});
   }
@@ -456,13 +459,25 @@ function selLabel(){const b=$('fishSel'),f=FISH&&selFish&&FISH.species.find(x=>x
 function openPicker(){
   if(!FISH)return;const mon=+data[day].date.slice(5,7),here=speciesHere(mon),hereIds=new Set(here.map(f=>f.id));
   const row=f=>`<button class="row" data-pick="${f.id}">${esc(f.name)}${f.id===selFish?'　✓':''}<small>${esc(f.alias)}・${monTxt(f.months)}</small></button>`;
-  $('sheetBody').innerHTML=sheetTop('選擇魚種')+`<p class="note" style="margin:4px 0">選一種魚，潮汐圖上會畫出牠每小時的適釣分數（0–10）。</p>`+
+  $('sheetBody').innerHTML=sheetTop('選擇魚種<button class="itag" id="ruleBtn">說明</button>')+`<p class="note" style="margin:4px 0">選一種魚，潮汐圖上會畫出牠每小時的適釣分數（0–10）。</p>`+
     `<button class="row" data-pick="">關閉${selFish?'':'　✓'}<small>不顯示分數曲線</small></button>`+
     (here.length?`<h3>這個釣點・這個月</h3>${here.map(row).join('')}`:'')+
-    `<h3>其他魚種（此釣點或這個月較不適合，分數會偏低）</h3>${FISH.species.filter(f=>!hereIds.has(f.id)).map(row).join('')}`;
+    `<h3>其他魚種（此釣點或這個月較不適合，分數會偏低）</h3>${FISH.species.filter(f=>!hereIds.has(f.id)).map(row).join('')}`+
+    `<button class="btmbtn" id="pickCancel">取消</button>`;
   $('sheet').className='sheet on';$('sheetBody').scrollTop=0;
+  $('ruleBtn').onclick=openRules;$('pickCancel').onclick=()=>{$('sheet').className='sheet'};
   $('sheetBody').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{selFish=b.dataset.pick;try{localStorage.setItem('selFish',selFish)}catch(e){}
     $('sheet').className='sheet';selLabel();drawChart()});
+}
+function openRules(){
+  $('sheetBody').innerHTML=sheetTop('適釣分數怎麼算')+`<ul class="rules">
+    <li><b>潮水流動</b>：流得越快加越多分。</li>
+    <li><b>潮段</b>：符合這種魚喜歡的潮段（漲潮、滿潮前後等）加分，不符合扣分。</li>
+    <li><b>時段</b>：符合牠喜歡的清晨、黃昏、夜間或白天加分，不符合扣分。</li>
+    <li><b>天候</b>：風大、浪大、雨大扣分。只在礁岩活動的魚（黑毛、石鯛等）對浪更敏感，扣得更多。</li>
+    <li><b>季節與地點</b>：不是當季的魚，分數會打折到約三分之一；釣點的地形或地區不適合，再打對折。所以選「其他魚種」時分數會明顯偏低，選單上也有註明。</li></ul>
+    <button class="btmbtn" id="ruleBack">返回</button>`;
+  $('sheetBody').scrollTop=0;$('ruleBack').onclick=openPicker;
 }
 $('fishSel').onclick=openPicker;
 $('fcap').onclick=()=>{fOpen=!fOpen;try{localStorage.setItem('fishOpen',fOpen?'1':'0')}catch(e){}fishTable()};
