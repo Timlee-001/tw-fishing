@@ -55,6 +55,15 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .cap{max-width:min(540px,calc(100vw - 20px))}
 .cap small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .ftbl.closed{display:none}
+.tabs{position:sticky;left:0;display:flex;gap:6px;width:min(540px,calc(100vw - 20px));margin:12px 0 6px}
+.tabs button{flex:1 1 0;min-height:42px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;padding:4px 6px;white-space:nowrap}
+.tabs button b{color:var(--gold);margin-right:3px}
+.tabs button.on{border-color:var(--gold);color:var(--gold);background:#1a2a48}
+.tabs button:disabled{opacity:.45}
+.pan,.pnote{position:sticky;left:0;width:min(540px,calc(100vw - 20px))}
+.pnote{margin:0 0 6px;font-size:12px;color:var(--mute)}
+.pan{padding:2px 0 10px}
+.pan.closed,.pnote.closed{display:none}
 .fsel{position:absolute;left:58px;top:262px;z-index:3;min-height:36px;padding:4px 12px;border-radius:999px;background:#0b1424d9;border:1px solid var(--gold);color:var(--gold);font-size:13px;font-weight:700;max-width:calc(100vw - 90px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .itag{margin-left:8px;background:none;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:2px 10px;min-height:30px;font-size:13px;vertical-align:middle}
 .btmbtn{display:block;width:100%;margin:16px 0 4px;min-height:48px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:16px}
@@ -141,8 +150,15 @@ button.chip{min-height:36px}
     <div class="hs" id="hs"><div class="hin">
       <div class="fig"><svg id="chart"></svg></div>
       <table id="tbl"></table>
-      <button class="cap" id="fcap" aria-expanded="false" aria-controls="ftbl"></button>
+      <div class="tabs" id="tabs" role="tablist">
+        <button data-p="fish" id="tFish" aria-expanded="false"></button>
+        <button data-p="month" id="tMonth" aria-expanded="false"></button>
+        <button data-p="other" id="tOther" aria-expanded="false"></button>
+      </div>
+      <div class="pnote" id="fnote">黃點＝適合時段，點魚名或黃點看說明</div>
       <table id="ftbl" class="ftbl"></table>
+      <div class="pan" id="pMonth"><p class="pnote">這個月在這個釣點可以釣的魚，點魚名看圖鑑。</p><div class="chips" id="fish"></div></div>
+      <div class="pan" id="pOther"><p class="pnote">這個釣點其他季節的魚與月份，點魚名看圖鑑。</p><div class="chips" id="fishAll"></div></div>
     </div></div>
     <svg id="yax" class="yax" aria-hidden="true"></svg>
     <button id="fishSel" class="fsel">魚種 ▾</button>
@@ -154,11 +170,6 @@ button.chip{min-height:36px}
     <div class="next" id="next"></div>
   </div>
   <div class="status" id="status"></div>
-  <h2>這個月在這裡可以釣什麼</h2>
-  <p class="note" style="margin:0 0 8px">上方「適釣魚種」表的黃點是適合下竿的時段，點魚名或黃點看魚種與釣法。</p>
-  <div class="chips" id="fish"></div>
-  <h2>其他季節</h2>
-  <div class="chips" id="fishAll"></div>
   <p class="note">適釣魚種表依魚種的棲地、地區、季節、偏好的潮段與時段判斷。左上角「適釣」分數依潮水流動快慢、日出日落前後、風速與浪高計算，僅供參考。浪高 2 公尺以上或風速 10.8 m/s（6 級）以上會標紅，請勿靠近岸邊礁石。潮汐來自中央氣象署潮汐預報（潮高以臺灣高程基準 TWVD 表示），天氣、風與浪來自 Open-Meteo，每 3 小時自動更新。前往前請確認是否為禁止垂釣或海巡管制區。</p>
   <footer class="maker"><img src="muntjac.svg" alt="山羌釣魚" width="132" height="96"><div><b>山羌釣魚</b><small>Tim製作</small></div></footer>
 </div>
@@ -167,9 +178,9 @@ button.chip{min-height:36px}
 
 <script>
 {
-let SPOTS=[],ALL=null,FISH=null,WINS=[],SLOTS=[],lastScrolled='',fOpen=false,selFish='';
+let SPOTS=[],ALL=null,FISH=null,WINS=[],SLOTS=[],lastScrolled='',selFish='';
 try{selFish=localStorage.getItem('selFish')||''}catch(e){}
-try{fOpen=localStorage.getItem('fishOpen')==='1'}catch(e){}
+let panel='';try{panel=localStorage.getItem('panel')||''}catch(e){}
 const WK='日一二三四五六',DIR=['北','北北東','東北','東北東','東','東南東','東南','南南東','南','南南西','西南','西南西','西','西北西','西北','北北西'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -373,9 +384,11 @@ function render(){
     return `<button class="card" data-d="${i}"><div>${d.getMonth()+1}/${d.getDate()}(${WK[d.getDay()]})</div><div class="t">${tideName(moonAge(d.getTime()))}</div>${noon.code==null?'':icon(noon.code,1,24)}<br><span class="s">${dayBI(i).toFixed(1)}</span></button>`}).join('');
   $('next').querySelectorAll('button').forEach(b=>b.onclick=()=>{day=+b.dataset.d;render();scrollTo({top:0,behavior:'smooth'})});
   const mon=md.getMonth()+1,now2=speciesHere(mon),other=speciesHere(0).filter(f=>!f.months.includes(mon));
+  monthCount=now2.length;otherCount=other.length;
   $('fish').innerHTML=now2.length?now2.map(f=>`<button class="chip on" data-f="${f.id}">${esc(f.name)}</button>`).join(''):'<span class="chip">這個月不是主要季節</span>';
   $('fishAll').innerHTML=other.map(f=>`<button class="chip" data-f="${f.id}">${esc(f.name)}・${monTxt(f.months)}</button>`).join('')||'<span class="chip">沒有其他魚種</span>';
   document.querySelectorAll('.chips [data-f]').forEach(b=>b.onclick=()=>openBook('all',b.dataset.f));
+  applyPanels();
 }
 
 function openSheet(){
@@ -403,19 +416,25 @@ function fcard(f,open,why){
   return open===null?`<div class="fcard" id="f-${f.id}">${head}${body}</div>`:`<details class="fcard" id="f-${f.id}"${open?' open':''}><summary>${head}</summary>${body}</details>`;
 }
 function fishTable(){
-  const t=$('ftbl'),cap=$('fcap');if(!FISH||!SLOTS.length){t.innerHTML='';cap.style.display='none';return}
-  cap.style.display='';
+  const t=$('ftbl');fishCount=0;if(!FISH||!SLOTS.length){t.innerHTML='';applyPanels();return}
   const cnt={};SLOTS.forEach(sl=>sl.ids.forEach(id=>cnt[id]=(cnt[id]||0)+1));
   const list=FISH.species.filter(f=>cnt[f.id]).sort((a,b)=>cnt[b.id]-cnt[a.id]);
-  if(!list.length){t.innerHTML='';cap.innerHTML='這天在此釣點沒有特別推薦的時段';cap.disabled=true;return}
-  cap.disabled=false;
-  cap.innerHTML=fOpen?`<b>▾</b>適釣魚種<small>黃點＝適合時段，點魚名或黃點看說明</small>`:`<b>▸</b>適釣魚種（${list.length} 種）<small>${list.map(f=>esc(f.name)).join('、')}</small>`;
-  cap.setAttribute('aria-expanded',fOpen);t.classList.toggle('closed',!fOpen);
+  fishCount=list.length;
+  if(!list.length){t.innerHTML='';applyPanels();return}
   t.innerHTML=
     `<tr class="hd"><th></th>${SLOTS.map(sl=>`<td>${sl.h0}時</td>`).join('')}</tr>`+
     list.map(f=>`<tr><th><button data-sp="${f.id}">${esc(f.name)}</button></th>${SLOTS.map(sl=>`<td>${sl.ids.has(f.id)?`<button data-sw="${sl.w}" aria-label="${sl.h0}時起適合釣${esc(f.name)}"><span class="dot${sl.bad?' bad':''}"></span></button>`:''}</td>`).join('')}</tr>`).join('');
   t.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>openFish(b.dataset.sp));
   t.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>openWin(+b.dataset.sw));
+  applyPanels();
+}
+// 三個摺疊項目：同時只開一個；點已開的那個就關起來
+let fishCount=0,monthCount=0,otherCount=0;
+function applyPanels(){
+  const P=[['fish','tFish','適釣魚種',fishCount],['month','tMonth','本月可釣',monthCount],['other','tOther','其他季節',otherCount]];
+  P.forEach(([k,id,t,n])=>{const b=$(id),on=panel===k;b.innerHTML=`<b>${on?'▾':'▸'}</b>${t}（${n}）`;b.classList.toggle('on',on);b.setAttribute('aria-expanded',on);b.disabled=!n});
+  $('ftbl').classList.toggle('closed',panel!=='fish'||!fishCount);$('fnote').classList.toggle('closed',panel!=='fish'||!fishCount);
+  $('pMonth').classList.toggle('closed',panel!=='month');$('pOther').classList.toggle('closed',panel!=='other');
 }
 function openFish(id){
   const f=FISH.species.find(x=>x.id===id),D=data[day],d=new Date(D.date+'T12:00:00+08:00');
@@ -480,7 +499,7 @@ function openRules(){
   $('sheetBody').scrollTop=0;$('ruleBack').onclick=openPicker;
 }
 $('fishSel').onclick=openPicker;
-$('fcap').onclick=()=>{fOpen=!fOpen;try{localStorage.setItem('fishOpen',fOpen?'1':'0')}catch(e){}fishTable()};
+document.querySelectorAll('#tabs [data-p]').forEach(b=>b.onclick=()=>{panel=panel===b.dataset.p?'':b.dataset.p;try{localStorage.setItem('panel',panel)}catch(e){}applyPanels()});
 $('spotBtn').onclick=openSheet;$('navSpot').onclick=openSheet;
 $('navToday').onclick=()=>{day=0;render()};
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').className='sheet'};
