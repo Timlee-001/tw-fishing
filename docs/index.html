@@ -49,10 +49,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .hin table{width:1108px}
 .hin th{position:sticky;left:0;z-index:2;background:var(--bg)}
 .hin tr:nth-child(odd) th{background:var(--panel)}
-.yax{position:absolute;left:0;top:0;width:52px;height:310px;pointer-events:none}
+.yax{position:absolute;left:0;top:0;width:52px;height:340px;pointer-events:none}
 .cap{position:sticky;left:0;display:inline-block;font-size:13px;color:var(--mute);padding:14px 2px 6px}
 .hint{margin:4px 0 0;text-align:center;font-size:12px;color:var(--mute)}
-.fig{position:relative;height:310px;background:linear-gradient(var(--chart),var(--chart2))}
+.fig{position:relative;height:340px;background:linear-gradient(var(--chart),var(--chart2))}
 .fig svg{position:absolute;inset:0;width:100%;height:100%}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;table-layout:fixed}
 th{width:52px;text-align:left;color:var(--mute);font-weight:400;font-size:13px;padding:6px 2px}
@@ -261,7 +261,7 @@ const fishIcon=(x,y,n,bad)=>`<g transform="translate(${x} ${y})"><path d="M-13 0
 function drawChart(){
   const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!data)return;
   const D=data[day],sc=scores(D,day),T=D.h.map(x=>x.tide);
-  const L=52,R=0,CW=(W-L)/24,top=46,bot=H-26,X=h=>L+CW*(h+.5);
+  const L=52,R=0,CW=(W-L)/24,top=80,bot=H-26,X=h=>L+CW*(h+.5);
   const tv=T.filter(v=>v!=null),lo=tv.length?Math.min(...tv):-50,hi=tv.length?Math.max(...tv):50;
   const pad=(hi-lo)*.15+5,mn=lo-pad,mxv=hi+pad,Y=v=>bot-(v-mn)/(mxv-mn)*(bot-top);
   let o='';
@@ -277,9 +277,6 @@ function drawChart(){
 
   // 潮位線
   const hh=d=>d?d.getHours()+d.getMinutes()/60:null;
-  // 日出、日落：淡黃細線＋小字（輔助資訊，不搶潮汐曲線）
-  [[D.rise,'日出'],[D.set,'日落']].forEach(([d,t])=>{const h=hh(d);if(h==null)return;const x=X(h);
-    o+=`<line x1="${x}" y1="${top-8}" x2="${x}" y2="${bot}" stroke="#ffe696" stroke-opacity=".45" stroke-width="1.2"/><text x="${x}" y="${top-24}" fill="#c3d6f5" font-size="9" text-anchor="middle">${t} ${hm(d)}</text>`});
   const M=tideModel(D);
   if(tv.length&&M){const pts=[];
     for(let m=-30;m<=1410;m+=10){const v=M.f(m/60);if(v!=null)pts.push([X(m/60),Y(v)])}
@@ -294,6 +291,11 @@ function drawChart(){
   // 日、月條
   const bar=(a,b,y,col,lab1,lab2,txt)=>{if(a==null&&b==null)return'';const x1=X(a??0),x2=X(b??24);
     return `<rect x="${x1}" y="${y}" width="${Math.max(0,x2-x1)}" height="18" rx="2" fill="${col}"/><text x="${x1+4}" y="${y+13}" font-size="11" fill="#fff">${lab1}</text><text x="${x2-4}" y="${y+13}" font-size="11" fill="#fff" text-anchor="end">${lab2}</text><text x="${(x1+x2)/2}" y="${y+13}" font-size="11" fill="#fff" text-anchor="middle">${txt}</text>`};
+  // 上方：月亮（藍條）與太陽（橘條）在天上的時段
+  const mt=moonTimes(D),edge=(h,d,def)=>d?X(h):def;
+  const bar2=(x1,x2,y,col,l1,l2,txt)=>`<rect x="${x1}" y="${y}" width="${Math.max(0,x2-x1)}" height="18" rx="2" fill="${col}"/><text x="${x1+4}" y="${y+13}" font-size="11" fill="#fff">${l1}</text><text x="${x2-4}" y="${y+13}" font-size="11" fill="#fff" text-anchor="end">${l2}</text><text x="${(x1+x2)/2}" y="${y+13}" font-size="11" fill="#fff" text-anchor="middle">${txt}</text>`;
+  if(mt.r!=null||mt.s!=null)o+=bar2(edge(mt.r,mt.rd,L),edge(mt.s,mt.sd,W),top-66,'#2bb3c0',mt.rd?hm(mt.rd):'',mt.sd?hm(mt.sd):'','月');
+  if(D.rise&&D.set)o+=bar2(X(hh(D.rise)),X(hh(D.set)),top-42,'#f2711c',hm(D.rise),hm(D.set),'日');
   if(src!=='cwa'&&tv.length)o+=`<rect x="${L+6}" y="${bot-30}" width="170" height="22" rx="4" fill="#000a"/><text x="${L+14}" y="${bot-14}" fill="#ffd23f" font-size="12" font-weight="700">模型估算，潮時可能有誤差</text>`;
   s.innerHTML=o;
 }
