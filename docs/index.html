@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://timlee-001.github.io/tw-fishing/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="山羌釣魚">
 <meta name="theme-color" content="#0b1424">
-<meta name="app-version" content="20261202171008">
+<meta name="app-version" content="20261202171603">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -67,6 +67,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .hin th{position:sticky;left:0;z-index:2;background:var(--bg)}
 .hin tr:nth-child(odd) th{background:var(--panel)}
 .yax{position:absolute;left:0;top:0;width:52px;height:340px;pointer-events:none}
+.sfig{position:relative;height:64px;background:#123e7d;border-top:1px solid #ffffff22}
+.sfig svg{position:absolute;inset:0;width:100%;height:100%}
+.syax{position:absolute;left:0;top:340px;width:52px;height:64px;pointer-events:none}
+.sfig.off,.syax.off{display:none}
 .cap{position:sticky;left:0;display:inline-flex;align-items:center;gap:6px;margin:10px 0 6px;min-height:40px;padding:6px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;color:var(--ink)}
 .cap b{color:var(--gold)}
 .cap{max-width:min(540px,calc(100vw - 20px))}
@@ -174,9 +178,11 @@ button.chip{min-height:36px}
   <div class="hwrap">
     <div class="hs" id="hs"><div class="hin">
       <div class="fig"><svg id="chart"></svg></div>
+      <div class="sfig" id="sfig"><svg id="schart"></svg></div>
       <table id="tbl"></table>
     </div></div>
     <svg id="yax" class="yax" aria-hidden="true"></svg>
+    <svg id="syax" class="syax" aria-hidden="true"></svg>
     <button id="fishSel" class="fsel">魚種 ▾</button>
   </div>
   <p class="hint">← 左右滑動看 24 小時 →</p>
@@ -374,24 +380,10 @@ function drawChart(){
   const bar2=(x1,x2,y,col,l1,l2,txt)=>`<rect x="${x1}" y="${y}" width="${Math.max(0,x2-x1)}" height="14" rx="2" fill="${col}"/><text x="${x1+4}" y="${y+11}" font-size="11" fill="#fff">${l1}</text><text x="${x2-4}" y="${y+11}" font-size="11" fill="#fff" text-anchor="end">${l2}</text><text x="${(x1+x2)/2}" y="${y+11}" font-size="11" fill="#fff" text-anchor="middle">${txt}</text>`;
   if(mt.r!=null||mt.s!=null)o+=bar2(edge(mt.r,mt.rd,L),edge(mt.s,mt.sd,W),top-58,'#2bb3c0',mt.rd?'月出 '+hm(mt.rd):'',mt.sd?'月沒 '+hm(mt.sd):'','月');
   if(D.rise&&D.set)o+=bar2(X(hh(D.rise)),X(hh(D.set)),top-38,'#f2711c','日出 '+hm(D.rise),'日落 '+hm(D.set),'日');
-  // 選定魚種的適釣分數曲線（0–10，對應時間）
-  const sf=FISH&&selFish&&FISH.species.find(f=>f.id===selFish),fsc=sf&&fishScores(D,sf);
-  if(fsc){const Ys=v=>bot-(v/10)*(bot-top),P=fsc.map((v,h)=>[X(h),Ys(v)]);
-    // 圓滑曲線（Catmull-Rom 轉貝茲曲線），不超出 0–10
-    const cl=y=>Math.min(bot,Math.max(top,y));let d=`M${P[0][0]} ${P[0][1]}`;
-    for(let i=0;i<P.length-1;i++){const p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2;
-      d+=` C${p1[0]+(p2[0]-p0[0])/6} ${cl(p1[1]+(p2[1]-p0[1])/6)},${p2[0]-(p3[0]-p1[0])/6} ${cl(p2[1]-(p3[1]-p1[1])/6)},${p2[0]} ${p2[1]}`}
-    o+=`<path d="${d}" fill="none" stroke="#ffd23f" stroke-width="2.2" stroke-linecap="round"/>`;
-  }
   // 左側縱軸：潮高（公尺，白色）＋ 選了魚種時加上分數（0–10，黃色）
-  // 選了魚種：公尺軸右邊再加一欄黃色「適釣分數」軸（0–10）
-  let ys='';const AW=fsc?78:L;
-  if(fsc){const Ys=v=>bot-(v/10)*(bot-top);
-    ys+=`<rect x="${L}" width="${AW-L}" height="${H}" fill="url(#yg)"/><line x1="${AW-.5}" x2="${AW-.5}" y1="${top-8}" y2="${bot}" stroke="#ffd23f80"/>`;
-    for(let v=0;v<=10;v+=2)ys+=`<text x="${AW-5}" y="${Ys(v)+4}" fill="#ffd23f" font-size="11" font-weight="700" text-anchor="end">${v}</text>`;
-    ys+=`<text x="${AW-3}" y="${top-27}" fill="#ffd23f" font-size="11" font-weight="700" text-anchor="end">適釣</text><text x="${AW-3}" y="${top-14}" fill="#ffd23f" font-size="11" font-weight="700" text-anchor="end">分數</text>`}
-  $('yax').style.width=AW+'px';$('fishSel').style.left=(AW+6)+'px';
-  $('yax').innerHTML=yaxBase+`<text x="${L-5}" y="${top-14}" fill="#fff" font-size="11" text-anchor="end">公尺</text>`+ya+ys;
+  $('yax').style.width=L+'px';$('fishSel').style.left=(L+6)+'px';
+  $('yax').innerHTML=yaxBase+`<text x="${L-5}" y="${top-14}" fill="#fff" font-size="11" text-anchor="end">公尺</text>`+ya;
+  drawScore(D,X,L,W);
   // 現在時間線（只在今天）
   const tz=new Date(Date.now()+8*36e5),todayS=tz.toISOString().slice(0,10);
   if(D.date===todayS){const nh=tz.getUTCHours()+tz.getUTCMinutes()/60,x=X(nh),lbl=`現在 ${String(tz.getUTCHours()).padStart(2,'0')}:${String(tz.getUTCMinutes()).padStart(2,'0')}`;
@@ -400,6 +392,25 @@ function drawChart(){
     o+=`<rect x="${x-34}" y="${bot-22}" width="68" height="18" rx="9" fill="#ff7a7a"/><text x="${x}" y="${bot-9}" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">${lbl}</text>`}
   if(src!=='cwa'&&tv.length)o+=`<rect x="${L+6}" y="${bot-30}" width="170" height="22" rx="4" fill="#000a"/><text x="${L+14}" y="${bot-14}" fill="#ffd23f" font-size="12" font-weight="700">模型估算，潮時可能有誤差</text>`;
   s.innerHTML=o;
+}
+// 潮汐圖下方的獨立適釣分數條（只在選了魚種時出現）
+function drawScore(D,X,L,W){
+  const wrap=$('sfig'),ax=$('syax'),s2=$('schart');
+  const sf=FISH&&selFish&&FISH.species.find(f=>f.id===selFish),fsc=sf&&fishScores(D,sf);
+  wrap.classList.toggle('off',!fsc);ax.classList.toggle('off',!fsc);if(!fsc){s2.innerHTML='';ax.innerHTML='';return}
+  const H=s2.clientHeight||64,t=9,b=H-7,Ys=v=>b-(v/10)*(b-t);let o='';
+  for(let h=0;h<24;h++)o+=`<line x1="${X(h)}" y1="${t}" x2="${X(h)}" y2="${b}" stroke="${h%3?'#ffffff10':'#ffffff22'}"/>`;
+  o+=`<line x1="${L}" x2="${W}" y1="${Ys(5)}" y2="${Ys(5)}" stroke="#ffffff22" stroke-dasharray="3 4"/>`;
+  const P=fsc.map((v,h)=>[X(h),Ys(v)]),cl=y=>Math.min(b,Math.max(t,y));let d=`M${P[0][0]} ${P[0][1]}`;
+  for(let i=0;i<P.length-1;i++){const p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2;
+    d+=` C${p1[0]+(p2[0]-p0[0])/6} ${cl(p1[1]+(p2[1]-p0[1])/6)},${p2[0]-(p3[0]-p1[0])/6} ${cl(p2[1]-(p3[1]-p1[1])/6)},${p2[0]} ${p2[1]}`}
+  o+=`<path d="${d}" fill="none" stroke="#ffd23f" stroke-width="2.2" stroke-linecap="round"/>`;
+  const tz=new Date(Date.now()+8*36e5);
+  if(D.date===tz.toISOString().slice(0,10)){const x=X(tz.getUTCHours()+tz.getUTCMinutes()/60);o+=`<line x1="${x}" y1="${t-4}" x2="${x}" y2="${b+4}" stroke="#ff7a7a" stroke-width="2"/>`}
+  s2.innerHTML=o;
+  ax.innerHTML=`<rect width="${L}" height="${H}" fill="#123e7d"/><line x1="${L-.5}" x2="${L-.5}" y1="${t}" y2="${b}" stroke="#ffd23f88"/>`+
+    `<text x="4" y="${H/2+4}" fill="#ffd23f" font-size="11" font-weight="700">分數</text>`+
+    [10,5,0].map(v=>`<text x="${L-5}" y="${Ys(v)+4}" fill="#ffd23f" font-size="11" font-weight="700" text-anchor="end">${v}</text>`).join('');
 }
 function moonTimes(D){
   if(!window.SunCalc)return{r:null,s:null};
@@ -560,7 +571,7 @@ function openRules(){
 function openBI(){
   const ds=daySc(day);
   $('sheetBody').innerHTML=sheetTop(ds.f?`${esc(ds.f.name)} 今日分數`:'適釣分數是什麼')+(ds.f?
-    `<p class="note" style="font-size:15px;color:var(--ink)">${esc(ds.f.name)}今天 ${ds.v.toFixed(1)} 分（當天最好 6 小時的平均），最佳時段 ${ds.best[0]}–${ds.best[1]} 時。逐時分數畫在潮汐圖上（黃線，看左側黃色刻度）。大潮日潮水流得快，分數通常比小潮日高。</p><ul class="rules">
+    `<p class="note" style="font-size:15px;color:var(--ink)">${esc(ds.f.name)}今天 ${ds.v.toFixed(1)} 分（當天最好 6 小時的平均），最佳時段 ${ds.best[0]}–${ds.best[1]} 時。逐時分數畫在潮汐圖正下方的黃色分數條。大潮日潮水流得快，分數通常比小潮日高。</p><ul class="rules">
     <li><b>潮水流動</b>：流得越快加越多分。</li><li><b>潮段</b>：符合這種魚喜歡的潮段加分，不符合扣分。</li><li><b>時段</b>：符合牠喜歡的清晨、黃昏、夜間或白天加分。</li><li><b>天候</b>：風大、浪大、雨大扣分。</li><li><b>季節與地點</b>：不是當季或地點不適合會打折。</li></ul>`:
     `<ul class="rules"><li>這是<b>不分魚種</b>的全日分數（0–10）。</li><li>取一天中最好的 6 個小時平均：<b>潮水流動</b>越快越好、<b>日出日落前後</b>加分、<b>風浪雨</b>大扣分。</li><li>再依<b>大潮、中潮、小潮</b>調整（大潮最高）。</li><li>想看特定魚種，點潮汐圖左下角的「魚種」，這格就會改成那種魚的分數。</li></ul>`)+
     `<button class="btmbtn" data-close>關閉</button>`;
