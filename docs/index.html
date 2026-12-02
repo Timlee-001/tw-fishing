@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://timlee-001.github.io/tw-fishing/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="山羌釣魚">
 <meta name="theme-color" content="#0b1424">
-<meta name="app-version" content="20261202164937">
+<meta name="app-version" content="20261202165146">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -249,7 +249,9 @@ function scores(D,dayIdx){
 function daySc(i){
   const f=FISH&&selFish&&FISH.species.find(x=>x.id===selFish);
   if(f){const sc=fishScores(data[i],f);if(sc){const mx=Math.max(...sc),k=sc.indexOf(mx);let a=k,b=k;
-      while(a>0&&sc[a-1]>=mx-1)a--;while(b<23&&sc[b+1]>=mx-1)b++;return{v:mx,f,best:[a,b+1]}}}
+      while(a>0&&sc[a-1]>=mx-1)a--;while(b<23&&sc[b+1]>=mx-1)b++;
+      const top6=sc.slice().sort((x,y)=>y-x).slice(0,6),avg=top6.reduce((x,y)=>x+y,0)/6;   // 當天最好 6 小時的平均
+      return{v:Math.round(avg*10)/10,peak:mx,f,best:[a,b+1]}}}
   return{v:dayBI(i),f:null,best:null};
 }
 function dayBI(i){const D=data[i],sc=scores(D,i).slice().sort((a,b)=>b-a).slice(0,6);
@@ -315,10 +317,15 @@ function windows(D){
 const fishIcon=(x,y,n,bad)=>`<g transform="translate(${x} ${y})"><path d="M-13 0c5-8 15-8 20 0c-5 8-15 8-20 0zM7 0l7-6v12z" fill="${bad?'#8a93a6':'#ffd23f'}" stroke="#7a5200" stroke-width="1"/><circle cx="-7" cy="-1.5" r="1.6" fill="#13213a"/>${n>1?`<circle cx="13" cy="-8" r="7" fill="#f2711c"/><text x="13" y="-4.5" font-size="10" fill="#fff" text-anchor="middle" font-weight="700">${n}</text>`:''}</g>`;
 
 // 單一魚種的逐時適釣分數（0–10）：潮水流動＋偏好潮段＋偏好時段＋天候，再乘上季節與釣點適合度
+// 這個釣點 30 天內最快的潮水流速（用來比較大潮、小潮日）
+const RMAX={};
+function spotRateMax(){const k=spot+'|'+(ALL&&ALL.updated);if(RMAX[k])return RMAX[k];let mx=0;
+  data.forEach(D=>{const M=tideModel(D);if(!M)return;for(let h=0;h<24;h++){const a=M.f(h),b=M.f(h+1);if(a!=null&&b!=null)mx=Math.max(mx,Math.abs(b-a))}});
+  return RMAX[k]=mx||1}
 function fishScores(D,f){
   const M=tideModel(D);if(!M)return null;
   const rate=[];for(let h=0;h<24;h++){const a=M.f(h),b=M.f(h+1);rate.push(a!=null&&b!=null?Math.abs(b-a):0)}
-  const mx=Math.max(...rate)||1,mon=+D.date.slice(5,7),sp=SPOTS[spot];
+  const mx=spotRateMax(),mon=+D.date.slice(5,7),sp=SPOTS[spot];
   const season=f.months.includes(mon)?1:.35,place=f.regions.includes(sp.region)&&f.habitat.some(x=>sp.habitat.includes(x))?1:.5;
   return D.h.slice(0,24).map((x,h)=>{const ph=phaseAt(M,h+.5),tm=timeAt(D,h+.5);
     let v=2+3*rate[h]/mx+(f.tide.includes(ph)?2.5:-1)+(f.time.includes(tm)?2.5:-1.5);
@@ -406,8 +413,8 @@ function render(){
     return `<button data-d="${i}" class="${i===day?'on':''}">${d.getMonth()+1}/${d.getDate()}(${WK[d.getDay()]})${D.date===todayStr?' 今天':''}${i===day?`<em>${tn}</em>`:''}</button>`}).join('');
   $('days').querySelectorAll('button').forEach(b=>b.onclick=()=>{day=+b.dataset.d;render()});
   const ds=daySc(day);
-  $('bi').textContent=ds.f?Math.round(ds.v):ds.v.toFixed(1);$('biLab').textContent=ds.f?ds.f.name:'適釣';
-  $('best').textContent=ds.f?`${ds.f.name}最佳時段 ${ds.best[0]}–${ds.best[1]} 時（最高 ${Math.round(ds.v)} 分）`:'';
+  $('bi').textContent=ds.v.toFixed(1);$('biLab').textContent=ds.f?ds.f.name:'適釣';
+  $('best').textContent=ds.f?`${ds.f.name}今日 ${ds.v.toFixed(1)} 分・最佳時段 ${ds.best[0]}–${ds.best[1]} 時`:'';
   drawChart();
   fishTable();
   if(lastScrolled!==spot+':'+day){lastScrolled=spot+':'+day;
@@ -428,7 +435,7 @@ function render(){
   const md=new Date(D.date+'T12:00:00+08:00'),age=moonAge(md.getTime()),mt=moonTimes(D);
   $('moon').innerHTML=`<span>月齡</span><b>${age.toFixed(1)}</b><span>${tideName(age)}</span><span>月出 ${mt.rd?hm(mt.rd):'--:--'}</span><span>月沒 ${mt.sd?hm(mt.sd):'--:--'}</span>`;
   $('next').innerHTML=[1,2,3,4].map(k=>day+k).filter(i=>i<data.length).map(i=>{const x=data[i],d=new Date(x.date+'T12:00:00+08:00'),noon=x.h[12];
-    return `<button class="card" data-d="${i}"><div>${d.getMonth()+1}/${d.getDate()}(${WK[d.getDay()]})</div><div class="t">${tideName(moonAge(d.getTime()))}</div>${noon.code==null?'':icon(noon.code,1,24)}<br><span class="s">${(d=>d.f?Math.round(d.v):d.v.toFixed(1))(daySc(i))}</span></button>`}).join('');
+    return `<button class="card" data-d="${i}"><div>${d.getMonth()+1}/${d.getDate()}(${WK[d.getDay()]})</div><div class="t">${tideName(moonAge(d.getTime()))}</div>${noon.code==null?'':icon(noon.code,1,24)}<br><span class="s">${daySc(i).v.toFixed(1)}</span></button>`}).join('');
   $('next').querySelectorAll('button').forEach(b=>b.onclick=()=>{day=+b.dataset.d;render();scrollTo({top:0,behavior:'smooth'})});
   const mon=md.getMonth()+1,now2=speciesHere(mon),other=speciesHere(0).filter(f=>!f.months.includes(mon));
   monthCount=now2.length;otherCount=other.length;
@@ -548,7 +555,7 @@ function openRules(){
 function openBI(){
   const ds=daySc(day);
   $('sheetBody').innerHTML=sheetTop(ds.f?`${esc(ds.f.name)} 今日分數`:'適釣分數是什麼')+(ds.f?
-    `<p class="note" style="font-size:15px;color:var(--ink)">${esc(ds.f.name)}今天最高 ${Math.round(ds.v)} 分，最佳時段 ${ds.best[0]}–${ds.best[1]} 時。分數曲線畫在潮汐圖上（黃線，看左側黃色刻度）。</p><ul class="rules">
+    `<p class="note" style="font-size:15px;color:var(--ink)">${esc(ds.f.name)}今天 ${ds.v.toFixed(1)} 分（當天最好 6 小時的平均），最佳時段 ${ds.best[0]}–${ds.best[1]} 時。逐時分數畫在潮汐圖上（黃線，看左側黃色刻度）。大潮日潮水流得快，分數通常比小潮日高。</p><ul class="rules">
     <li><b>潮水流動</b>：流得越快加越多分。</li><li><b>潮段</b>：符合這種魚喜歡的潮段加分，不符合扣分。</li><li><b>時段</b>：符合牠喜歡的清晨、黃昏、夜間或白天加分。</li><li><b>天候</b>：風大、浪大、雨大扣分。</li><li><b>季節與地點</b>：不是當季或地點不適合會打折。</li></ul>`:
     `<ul class="rules"><li>這是<b>不分魚種</b>的全日分數（0–10）。</li><li>取一天中最好的 6 個小時平均：<b>潮水流動</b>越快越好、<b>日出日落前後</b>加分、<b>風浪雨</b>大扣分。</li><li>再依<b>大潮、中潮、小潮</b>調整（大潮最高）。</li><li>想看特定魚種，點潮汐圖左下角的「魚種」，這格就會改成那種魚的分數。</li></ul>`)+
     `<button class="btmbtn" data-close>關閉</button>`;
@@ -557,11 +564,12 @@ function openBI(){
 function openCal(){
   const ds0=daySc(0),first=new Date(data[0].date+'T12:00:00+08:00'),pad=first.getDay();
   const todayS=new Date(Date.now()+8*36e5).toISOString().slice(0,10);
-  const cells=data.map((D,i)=>{const d=new Date(D.date+'T12:00:00+08:00'),v=daySc(i).v,tn=tideName(moonAge(d.getTime()));
-    const bg=`rgba(255,210,63,${(Math.max(0,v)/10*.9).toFixed(2)})`;
-    return `<button data-cd="${i}" class="${i===day?'sel':''} ${D.date===todayS?'today':''} ${v>=6?'dark':''}" style="background:${bg}"><b>${d.getDate()}</b><i>${tn}</i>${ds0.f?Math.round(v):v.toFixed(1)}</button>`});
+  const vals=data.map((D,i)=>daySc(i).v),lo=Math.min(...vals),hi=Math.max(...vals);
+  const cells=data.map((D,i)=>{const d=new Date(D.date+'T12:00:00+08:00'),v=vals[i],tn=tideName(moonAge(d.getTime())),q=hi>lo?(v-lo)/(hi-lo):1;
+    const bg=`rgba(255,210,63,${(.08+.87*q).toFixed(2)})`;
+    return `<button data-cd="${i}" class="${i===day?'sel':''} ${D.date===todayS?'today':''} ${q>=.55?'dark':''}" style="background:${bg}"><b>${d.getDate()}</b><i>${tn}</i>${v.toFixed(1)}</button>`});
   $('sheetBody').innerHTML=sheetTop(`30 天月曆・${esc(SPOTS[spot].name)}`)+
-    `<p class="note" style="margin:4px 0">${ds0.f?`${esc(ds0.f.name)}每天的最高分`:'每天的全日適釣分數'}。顏色越黃分數越高，點一天就跳過去。</p>`+
+    `<p class="note" style="margin:4px 0">${ds0.f?`${esc(ds0.f.name)}每天的分數（當天最好 6 小時平均）`:'每天的全日適釣分數'}。顏色越黃代表這 30 天裡相對越好，點一天就跳過去。</p>`+
     `<div class="cal">${'日一二三四五六'.split('').map(w=>`<div class="wk">${w}</div>`).join('')}${'<div></div>'.repeat(pad)}${cells.join('')}</div>`+
     `<div class="legend">低<span></span>高</div><button class="btmbtn" data-close>關閉</button>`;
   $('sheet').className='sheet on';$('sheetBody').scrollTop=0;
