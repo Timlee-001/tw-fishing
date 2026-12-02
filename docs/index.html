@@ -55,12 +55,11 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .cap{max-width:min(540px,calc(100vw - 20px))}
 .cap small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .ftbl.closed{display:none}
-.tabs{position:sticky;left:0;display:flex;gap:6px;width:min(540px,calc(100vw - 20px));margin:12px 0 6px}
+.tabs{display:flex;gap:6px;margin:14px 0 6px}
 .tabs button{flex:1 1 0;min-height:42px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;padding:4px 6px;white-space:nowrap}
 .tabs button b{color:var(--gold);margin-right:3px}
 .tabs button.on{border-color:var(--gold);color:var(--gold);background:#1a2a48}
 .tabs button:disabled{opacity:.45}
-.pan,.pnote{position:sticky;left:0;width:min(540px,calc(100vw - 20px))}
 .pnote{margin:0 0 6px;font-size:12px;color:var(--mute)}
 .pan{padding:2px 0 10px}
 .pan.closed,.pnote.closed{display:none}
@@ -153,15 +152,6 @@ button.chip{min-height:36px}
     <div class="hs" id="hs"><div class="hin">
       <div class="fig"><svg id="chart"></svg></div>
       <table id="tbl"></table>
-      <div class="tabs" id="tabs" role="tablist">
-        <button data-p="fish" id="tFish" aria-expanded="false"></button>
-        <button data-p="month" id="tMonth" aria-expanded="false"></button>
-        <button data-p="other" id="tOther" aria-expanded="false"></button>
-      </div>
-      <div class="pnote" id="fnote">黃點＝適合時段，點魚名或黃點看說明</div>
-      <table id="ftbl" class="ftbl"></table>
-      <div class="pan" id="pMonth"><p class="pnote">這個月在這個釣點可以釣的魚，點魚名看圖鑑。</p><div class="chips" id="fish"></div></div>
-      <div class="pan" id="pOther"><p class="pnote">這個釣點其他季節的魚與月份，點魚名看圖鑑。</p><div class="chips" id="fishAll"></div></div>
     </div></div>
     <svg id="yax" class="yax" aria-hidden="true"></svg>
     <button id="fishSel" class="fsel">魚種 ▾</button>
@@ -172,6 +162,15 @@ button.chip{min-height:36px}
     <div class="moon" id="moon"></div>
     <div class="next" id="next"></div>
   </div>
+  <div class="tabs" id="tabs" role="tablist">
+    <button data-p="fish" id="tFish" aria-expanded="false"></button>
+    <button data-p="month" id="tMonth" aria-expanded="false"></button>
+    <button data-p="other" id="tOther" aria-expanded="false"></button>
+  </div>
+  <div class="pnote" id="fnote">黃點＝適合時段，點魚名或黃點看說明（可左右滑動）</div>
+  <div class="hs" id="hs2"><div class="hin"><table id="ftbl" class="ftbl"></table></div></div>
+  <div class="pan" id="pMonth"><p class="pnote">這個月在這個釣點可以釣的魚，點魚名看圖鑑。</p><div class="chips" id="fish"></div></div>
+  <div class="pan" id="pOther"><p class="pnote">這個釣點其他季節的魚與月份，點魚名看圖鑑。</p><div class="chips" id="fishAll"></div></div>
   <div class="infowrap"><button class="infobtn" id="infoBtn" aria-expanded="false" aria-controls="info">資料說明 ▸</button></div>
   <div id="info" class="info closed">
   <div class="status" id="status"></div>
@@ -378,7 +377,7 @@ function render(){
   fishTable();
   if(lastScrolled!==spot+':'+day){lastScrolled=spot+':'+day;
     const hs=$('hs'),cw=(hs.scrollWidth-52)/24,nowH=new Date(Date.now()+8*36e5).getUTCHours();
-    hs.scrollLeft=day===0?Math.max(0,cw*(nowH-1)):Math.max(0,cw*5);}
+    hs.scrollLeft=day===0?Math.max(0,cw*(nowH-1)):Math.max(0,cw*5);$('hs2').scrollLeft=hs.scrollLeft;}
   const D=data[day],cols=D.h.slice(0,24);
   const row=(lab,f)=>`<tr><th>${lab}</th>${cols.map(f).join('')}</tr>`;
   $('tbl').innerHTML=`<tr><th>時刻</th>${cols.map((x,h)=>`<td>${h}時</td>`).join('')}</tr>`+
@@ -447,7 +446,7 @@ let fishCount=0,monthCount=0,otherCount=0;
 function applyPanels(){
   const P=[['fish','tFish','適釣魚種',fishCount],['month','tMonth','本月可釣',monthCount],['other','tOther','其他季節',otherCount]];
   P.forEach(([k,id,t,n])=>{const b=$(id),on=panel===k;b.innerHTML=`<b>${on?'▾':'▸'}</b>${t}（${n}）`;b.classList.toggle('on',on);b.setAttribute('aria-expanded',on);b.disabled=!n});
-  $('ftbl').classList.toggle('closed',panel!=='fish'||!fishCount);$('fnote').classList.toggle('closed',panel!=='fish'||!fishCount);
+  $('ftbl').classList.toggle('closed',panel!=='fish'||!fishCount);$('hs2').style.display=panel==='fish'&&fishCount?'':'none';if(panel==='fish')$('hs2').scrollLeft=$('hs').scrollLeft;$('fnote').classList.toggle('closed',panel!=='fish'||!fishCount);
   $('pMonth').classList.toggle('closed',panel!=='month');$('pOther').classList.toggle('closed',panel!=='other');
 }
 function openFish(id){
@@ -515,6 +514,7 @@ function openRules(){
 $('fishSel').onclick=openPicker;
 document.querySelectorAll('#tabs [data-p]').forEach(b=>b.onclick=()=>{panel=panel===b.dataset.p?'':b.dataset.p;try{localStorage.setItem('panel',panel)}catch(e){}applyPanels()});
 $('infoBtn').onclick=()=>{const c=$('info').classList.toggle('closed');$('infoBtn').textContent=c?'資料說明 ▸':'資料說明 ▾';$('infoBtn').setAttribute('aria-expanded',!c)};
+{let lock=false;const sync=(a,b)=>a.addEventListener('scroll',()=>{if(lock)return;lock=true;b.scrollLeft=a.scrollLeft;requestAnimationFrame(()=>lock=false)},{passive:true});sync($('hs'),$('hs2'));sync($('hs2'),$('hs'));}
 $('spotBtn').onclick=openSheet;$('navSpot').onclick=openSheet;
 $('navToday').onclick=()=>{day=0;render()};
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').className='sheet'};
