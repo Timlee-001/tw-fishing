@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://timlee-001.github.io/tw-fishing/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="山羌釣魚">
 <meta name="theme-color" content="#0b1424">
-<meta name="app-version" content="20261202170747">
+<meta name="app-version" content="20261202171008">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -384,9 +384,13 @@ function drawChart(){
     o+=`<path d="${d}" fill="none" stroke="#ffd23f" stroke-width="2.2" stroke-linecap="round"/>`;
   }
   // 左側縱軸：潮高（公尺，白色）＋ 選了魚種時加上分數（0–10，黃色）
-  let ys='';
-  if(fsc){const Ys=v=>bot-(v/10)*(bot-top);for(let v=0;v<=10;v+=2)ys+=`<text x="4" y="${Ys(v)+4}" fill="#ffd23f" font-size="11" font-weight="700">${v}</text>`;
-    ys+=`<text x="4" y="${top-41}" fill="#ffd23f" font-size="11" font-weight="700">適釣</text><text x="4" y="${top-28}" fill="#ffd23f" font-size="11" font-weight="700">分數</text>`}
+  // 選了魚種：公尺軸右邊再加一欄黃色「適釣分數」軸（0–10）
+  let ys='';const AW=fsc?78:L;
+  if(fsc){const Ys=v=>bot-(v/10)*(bot-top);
+    ys+=`<rect x="${L}" width="${AW-L}" height="${H}" fill="url(#yg)"/><line x1="${AW-.5}" x2="${AW-.5}" y1="${top-8}" y2="${bot}" stroke="#ffd23f80"/>`;
+    for(let v=0;v<=10;v+=2)ys+=`<text x="${AW-5}" y="${Ys(v)+4}" fill="#ffd23f" font-size="11" font-weight="700" text-anchor="end">${v}</text>`;
+    ys+=`<text x="${AW-3}" y="${top-27}" fill="#ffd23f" font-size="11" font-weight="700" text-anchor="end">適釣</text><text x="${AW-3}" y="${top-14}" fill="#ffd23f" font-size="11" font-weight="700" text-anchor="end">分數</text>`}
+  $('yax').style.width=AW+'px';$('fishSel').style.left=(AW+6)+'px';
   $('yax').innerHTML=yaxBase+`<text x="${L-5}" y="${top-14}" fill="#fff" font-size="11" text-anchor="end">公尺</text>`+ya+ys;
   // 現在時間線（只在今天）
   const tz=new Date(Date.now()+8*36e5),todayS=tz.toISOString().slice(0,10);
