@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://timlee-001.github.io/tw-fishing/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="山羌釣魚">
 <meta name="theme-color" content="#0b1424">
-<meta name="app-version" content="20261202170108">
+<meta name="app-version" content="20261202170310">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -591,7 +591,7 @@ setTimeout(checkUpdate,3000);
 setInterval(()=>{if(data&&day===0)drawChart()},60000);
 $('fishSel').onclick=openPicker;
 document.querySelectorAll('#tabs [data-p]').forEach(b=>b.onclick=()=>{panel=panel===b.dataset.p?'':b.dataset.p;try{localStorage.setItem('panel',panel)}catch(e){}applyPanels()});
-$('infoBtn').onclick=()=>{$('sheetBody').innerHTML=sheetTop('資料說明')+`<div class="status">${esc($('status').textContent)}</div><p class="note">${esc(document.querySelector('#info .note').textContent)}</p><button class="btmbtn" data-close>關閉</button>`;$('sheet').className='sheet on';$('sheetBody').scrollTop=0};
+$('infoBtn').onclick=()=>{$('sheetBody').innerHTML=sheetTop('資料說明')+`<div class="status">${esc($('status').textContent)}</div><p class="note">${esc(document.querySelector('#info .note').textContent)}</p>`;$('sheet').className='sheet on';$('sheetBody').scrollTop=0};
 {let lock=false;const sync=(a,b)=>a.addEventListener('scroll',()=>{if(lock)return;lock=true;b.scrollLeft=a.scrollLeft;requestAnimationFrame(()=>lock=false)},{passive:true});sync($('hs'),$('hs2'));sync($('hs2'),$('hs'));}
 $('spotBtn').onclick=openSheet;$('navSpot').onclick=openSheet;
 $('navToday').onclick=()=>{day=0;lastScrolled='';render()};
