@@ -311,7 +311,7 @@ function drawChart(){
   const step=Math.max(20,Math.round((mxv-mn)/4/20)*20);let ya='';
   for(let v=Math.ceil(mn/step)*step;v<=mxv;v+=step){o+=`<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ffffff22"/>`;ya+=`<text x="${L-6}" y="${Y(v)+4}" fill="#fff" font-size="11" text-anchor="end">${(v/100).toFixed(1)}</text>`}
   // 固定在左邊不跟著滑的縱軸
-  $('yax').innerHTML=`<defs><linearGradient id="yg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d63c9"/><stop offset="1" stop-color="#164f9f"/></linearGradient></defs><rect width="${L}" height="${H}" fill="url(#yg)"/><line x1="${L-.5}" x2="${L-.5}" y1="${top-8}" y2="${bot}" stroke="#ffffff40"/><text x="6" y="${top-14}" fill="#fff" font-size="10">公尺</text>${ya}`;
+  const yaxBase=`<defs><linearGradient id="yg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d63c9"/><stop offset="1" stop-color="#164f9f"/></linearGradient></defs><rect width="${L}" height="${H}" fill="url(#yg)"/><line x1="${L-.5}" x2="${L-.5}" y1="${top-8}" y2="${bot}" stroke="#ffffff40"/>`;
 
   // 潮位線
   const hh=d=>d?d.getHours()+d.getMinutes()/60:null;
@@ -337,9 +337,17 @@ function drawChart(){
   // 選定魚種的適釣分數曲線（0–10，對應時間）
   const sf=FISH&&selFish&&FISH.species.find(f=>f.id===selFish),fsc=sf&&fishScores(D,sf);
   if(fsc){const Ys=v=>bot-(v/10)*(bot-top),P=fsc.map((v,h)=>[X(h),Ys(v)]);
-    o+=`<polyline points="${P.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#ffd23f" stroke-width="2" stroke-linejoin="round"/>`;
-    fsc.forEach((v,h)=>{o+=`<circle cx="${X(h)}" cy="${Ys(v)}" r="2.6" fill="#ffd23f"/><text x="${X(h)}" y="${Ys(v)-6}" fill="#ffe9a0" font-size="10" text-anchor="middle" font-weight="700">${Math.round(v)}</text>`});
+    // 圓滑曲線（Catmull-Rom 轉貝茲曲線），不超出 0–10
+    const cl=y=>Math.min(bot,Math.max(top,y));let d=`M${P[0][0]} ${P[0][1]}`;
+    for(let i=0;i<P.length-1;i++){const p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2;
+      d+=` C${p1[0]+(p2[0]-p0[0])/6} ${cl(p1[1]+(p2[1]-p0[1])/6)},${p2[0]-(p3[0]-p1[0])/6} ${cl(p2[1]-(p3[1]-p1[1])/6)},${p2[0]} ${p2[1]}`}
+    o+=`<path d="${d}" fill="none" stroke="#ffd23f" stroke-width="2.2" stroke-linecap="round"/>`;
   }
+  // 左側縱軸：潮高（公尺，白色）＋ 選了魚種時加上分數（0–10，黃色）
+  let ys='';
+  if(fsc){const Ys=v=>bot-(v/10)*(bot-top);for(let v=0;v<=10;v+=2)ys+=`<text x="4" y="${Ys(v)+4}" fill="#ffd23f" font-size="10" font-weight="700">${v}</text>`;
+    ys+=`<text x="4" y="${top-14}" fill="#ffd23f" font-size="10" font-weight="700">分數</text>`}
+  $('yax').innerHTML=yaxBase+`<text x="${L-5}" y="${top-14}" fill="#fff" font-size="10" text-anchor="end">公尺</text>`+ya+ys;
   if(src!=='cwa'&&tv.length)o+=`<rect x="${L+6}" y="${bot-30}" width="170" height="22" rx="4" fill="#000a"/><text x="${L+14}" y="${bot-14}" fill="#ffd23f" font-size="12" font-weight="700">模型估算，潮時可能有誤差</text>`;
   s.innerHTML=o;
 }
