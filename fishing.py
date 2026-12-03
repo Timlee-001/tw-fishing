@@ -179,13 +179,18 @@ def main():
     else:
         log("沒有設定 CWA_KEY，潮汐改用模型資料")
 
-    # 16 個釣點合成一次查詢
-    def multi(base, lats, lons, extra):
-        q = dict(extra, latitude=",".join(str(x) for x in lats), longitude=",".join(str(x) for x in lons))
-        r = get_json(base + "?" + urllib.parse.urlencode(q), tries=4, timeout=40)
-        if isinstance(r, dict):
-            r = [r]
-        return r if isinstance(r, list) and len(r) == len(lats) else [None] * len(lats)
+    # 多個釣點合成一次查詢，每批 25 點（約 120 點分 5 批）
+    def multi(base, lats, lons, extra, size=25):
+        res = []
+        for i in range(0, len(lats), size):
+            la, lo = lats[i:i + size], lons[i:i + size]
+            q = dict(extra, latitude=",".join(str(x) for x in la), longitude=",".join(str(x) for x in lo))
+            r = get_json(base + "?" + urllib.parse.urlencode(q), tries=4, timeout=60)
+            if isinstance(r, dict):
+                r = [r]
+            res += r if isinstance(r, list) and len(r) == len(la) else [None] * len(la)
+            time.sleep(2)
+        return res
 
     W = multi("https://api.open-meteo.com/v1/forecast", [s["lat"] for s in SPOTS], [s["lon"] for s in SPOTS], {
         "hourly": "temperature_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,is_day",
@@ -195,17 +200,21 @@ def main():
 
     # 上一次的資料：天氣這次抓不到時沿用
     old = {}
-    try:
-        prev = json.load(open(os.path.join(ROOT, "docs", "data.json"), encoding="utf-8"))
-        for sid, sp in prev.get("spots", {}).items():
+    DD = os.path.join(ROOT, "docs", "data")
+    os.makedirs(DD, exist_ok=True)
+    for s in SPOTS:
+        sid = s["id"]
+        try:
+            sp = json.load(open(os.path.join(DD, sid + ".json"), encoding="utf-8"))
+        except Exception:
+            continue
+        if True:
             for D in sp.get("days", []):
                 for hh, x in enumerate(D["h"]):
                     if x.get("temp") is not None:
                         old[(sid, D["date"], hh)] = x
                 if D.get("sunrise"):
                     old[(sid, D["date"], "sun")] = (D["sunrise"], D["sunset"])
-    except Exception:
-        pass
     result = {"updated": now.strftime("%Y-%m-%d %H:%M"), "spots": {}, "weather_ok": all(W)}
     for s, w, m in zip(SPOTS, W, M):
         if not w or "hourly" not in w:
@@ -266,9 +275,15 @@ def main():
 
         log(f"{s['name']}：潮汐來源 {src}{'（'+station+'）' if station else ''}")
 
+    # 每個釣點一個檔案（手機只下載選到的那一點），另存一份總覽
+    for sid, sp in result["spots"].items():
+        json.dump(dict(sp, updated=result["updated"]), open(os.path.join(DD, sid + ".json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     if result["spots"]:
-        out = os.path.join(ROOT, "docs", "data.json")
-        json.dump(result, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+        json.dump({"updated": result["updated"], "weather_ok": result["weather_ok"], "count": len(result["spots"])},
+                  open(os.path.join(DD, "index.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        old_all = os.path.join(ROOT, "docs", "data.json")
+        if os.path.exists(old_all):
+            os.remove(old_all)
     log(f"完成：{len(result['spots'])} 個釣點")
 
 

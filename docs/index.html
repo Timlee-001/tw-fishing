@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://timlee-001.github.io/tw-fishing/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="山羌釣魚">
 <meta name="theme-color" content="#0b1424">
-<meta name="app-version" content="20261203123204">
+<meta name="app-version" content="20261203123744">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -212,14 +212,14 @@ button.chip{min-height:36px}
 
 <script>
 {
-let SPOTS=[],ALL=null,FISH=null,WINS=[],SLOTS=[],lastScrolled='',selFish='';
+let SPOTS=[],ALL={updated:'',spots:{}},FISH=null,WINS=[],SLOTS=[],lastScrolled='',selFish='';
 try{selFish=localStorage.getItem('selFish')||''}catch(e){}
 let panel='';try{panel=localStorage.getItem('panel')||''}catch(e){}
 const WK='日一二三四五六',DIR=['北','北北東','東北','東北東','東','東南東','東南','南南東','南','南南西','西南','西南西','西','西北西','西北','北北西'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let spot=0,day=0,data=null,src='',ext=[];
-try{const v=+localStorage.getItem('fishSpot');if(v>=0)spot=v}catch(e){}
+
 
 // 月齡與潮名
 const moonAge=d=>{const a=((d-Date.UTC(2000,0,6,18,14))/864e5)%29.530589;return a<0?a+29.530589:a};
@@ -230,8 +230,12 @@ const hm=d=>d&&!isNaN(d)?String(d.getHours()).padStart(2,'0')+':'+String(d.getMi
 
 async function load(){
   const s=SPOTS[spot];
-  $('spotName').textContent=s.name;$('spotSub').textContent=s.region+'・'+s.type+'　點這裡換釣點';
-  const d=ALL&&ALL.spots[s.id];
+  $('spotName').textContent=s.name;$('spotSub').textContent=s.county+s.town+'・'+s.type+'　點這裡換釣點';
+  if(!ALL.spots[s.id]){$('status').textContent='讀取中…';
+    const got=await fetch('data/'+s.id+'.json?'+Math.floor(Date.now()/6e5),{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
+    if(got)ALL.spots[s.id]=got;
+    if(SPOTS[spot]!==s)return;}
+  const d=ALL.spots[s.id];if(d)ALL.updated=d.updated;
   if(!d){data=null;$('status').textContent='這個釣點目前沒有資料，請稍後再看。';$('tbl').innerHTML='';$('chart').innerHTML='';return}
   src=d.tide_source;ext=d.extremes||[];
   data=d.days.map(D=>{let rise=D.sunrise?new Date(D.sunrise+'+08:00'):null,set=D.sunset?new Date(D.sunset+'+08:00'):null;
@@ -239,7 +243,7 @@ async function load(){
     return {date:D.date,h:D.h,rise,set}});
   const noW=d.days.every(D=>D.h.every(x=>x.temp==null));
   if(day>=data.length)day=0;
-  $('status').textContent='資料更新：'+ALL.updated+'｜潮汐：'+(src==='cwa'?'中央氣象署潮汐預報（'+d.station+'）':'海洋模型估算，僅供參考')+(noW?'｜天氣這次沒抓到，下次更新會補上':'｜天氣與浪：Open-Meteo');
+  $('status').textContent='資料更新：'+d.updated+'｜潮汐：'+(src==='cwa'?'中央氣象署潮汐預報（'+d.station+'）':'海洋模型估算，僅供參考')+(noW?'｜天氣這次沒抓到，下次更新會補上':'｜天氣與浪：Open-Meteo');
   render();
 }
 function scores(D,dayIdx){
@@ -468,11 +472,19 @@ function render(){
   applyPanels();
 }
 
-function openSheet(){
-  const regs=[...new Set(SPOTS.map(s=>s.region))],mon=new Date().getMonth()+1;
-  $('sheetBody').innerHTML=sheetTop('選擇釣點')+regs.map(r=>`<h3>${r}</h3>`+SPOTS.map((s,i)=>s.region!==r?'':`<button class="row" data-i="${i}">${esc(s.name)}<small>${esc(s.type)}・本月：${speciesHere(mon,s).map(f=>esc(f.name)).join('、')||'非主要季節'}</small></button>`).join('')).join('');
+// 換釣點：先選縣市，再選地點
+let sheetCounty='';
+function openSheet(cty){
+  const counties=[...new Set(SPOTS.map(s=>s.county))],mon=new Date().getMonth()+1;
+  sheetCounty=cty||sheetCounty||SPOTS[spot].county;
+  const list=SPOTS.map((s,i)=>[s,i]).filter(([s])=>s.county===sheetCounty);
+  const kinds=['精選','海釣點','漁港'];
+  $('sheetBody').innerHTML=sheetTop('選擇釣點')+
+    `<div class="filt">${counties.map(c=>`<button data-cty="${esc(c)}" class="${c===sheetCounty?'on':''}">${esc(c)}<small style="color:var(--mute);margin-left:3px">${SPOTS.filter(s=>s.county===c).length}</small></button>`).join('')}</div>`+
+    kinds.map(k=>{const L=list.filter(([s])=>s.kind===k);return L.length?`<h3>${k==='精選'?'精選釣點':k}</h3>`+L.map(([s,i])=>`<button class="row" data-i="${i}">${esc(s.name)}${i===spot?'　✓':''}<small>${esc(s.town)}・${esc(s.habitat.join('、'))}・本月：${speciesHere(mon,s).map(f=>esc(f.name)).join('、')||'非主要季節'}</small></button>`).join(''):''}).join('');
   $('sheet').className='sheet on';
-  $('sheetBody').querySelectorAll('.row').forEach(b=>b.onclick=()=>{spot=+b.dataset.i;day=0;try{localStorage.setItem('fishSpot',spot)}catch(e){}$('sheet').className='sheet';load()});
+  $('sheetBody').querySelectorAll('[data-cty]').forEach(b=>b.onclick=()=>{openSheet(b.dataset.cty);$('sheetBody').scrollTop=0});
+  $('sheetBody').querySelectorAll('.row').forEach(b=>b.onclick=()=>{spot=+b.dataset.i;day=0;lastScrolled='';try{localStorage.setItem('fishSpotId',SPOTS[spot].id)}catch(e){}$('sheet').className='sheet';load()});
 }
 const sheetTop=t=>`<div class="top"><strong>${t}</strong><button class="x" aria-label="關閉" data-close>✕</button></div>`;
 function monTxt(m){const a=[...m].sort((x,y)=>x-y),r=[];let st=a[0],pv=a[0];
@@ -606,8 +618,7 @@ async function checkUpdate(){try{const t=await fetch('index.html?ts='+Date.now()
   const m=t.match(/name="app-version" content="([^"]+)"/);
   if(m&&m[1]!==VER){let done='';try{done=sessionStorage.getItem('reloadedFor')||''}catch(e){}if(done!==m[1]){try{sessionStorage.setItem('reloadedFor',m[1])}catch(e){}location.reload()}}}catch(e){}}
 async function refreshData(force){if(!force&&Date.now()-loadedAt<15*60e3)return;
-  const all=await fetch('data.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
-  if(all){ALL=all;loadedAt=Date.now();load()}}
+  ALL.spots={};loadedAt=Date.now();load()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkUpdate();refreshData()}});
 setTimeout(checkUpdate,3000);
 setInterval(()=>{if(data&&day===0)drawChart()},60000);
@@ -615,16 +626,17 @@ $('fishSel').onclick=openPicker;
 document.querySelectorAll('#tabs [data-p]').forEach(b=>b.onclick=()=>{panel=panel===b.dataset.p?'':b.dataset.p;try{localStorage.setItem('panel',panel)}catch(e){}applyPanels()});
 $('infoBtn').onclick=()=>{$('sheetBody').innerHTML=sheetTop('資料說明')+`<div class="status">${esc($('status').textContent)}</div><p class="note">${esc(document.querySelector('#info .note').textContent)}</p>`;$('sheet').className='sheet on';$('sheetBody').scrollTop=0};
 {let lock=false;const sync=(a,b)=>a.addEventListener('scroll',()=>{if(lock)return;lock=true;b.scrollLeft=a.scrollLeft;requestAnimationFrame(()=>lock=false)},{passive:true});sync($('hs'),$('hs2'));sync($('hs2'),$('hs'));}
-$('spotBtn').onclick=openSheet;$('navSpot').onclick=openSheet;
+$('spotBtn').onclick=()=>openSheet();$('navSpot').onclick=()=>openSheet();
 $('navToday').onclick=()=>{day=0;lastScrolled='';render()};
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').className='sheet'};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').className='sheet';if(!data)return;
   if(e.key==='ArrowRight'&&day<data.length-1){day++;render()}if(e.key==='ArrowLeft'&&day>0){day--;render()}});
 const ro=new ResizeObserver(drawChart);ro.observe($('chart'));
-Promise.all([fetch('spots.json').then(r=>r.json()),fetch('data.json?'+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null),fetch('fish.json').then(r=>r.json()).catch(()=>null)])
-  .then(([sp,all,fi])=>{SPOTS=sp;ALL=all;FISH=fi;if(spot>=SPOTS.length)spot=0;
-    selLabel();
-    if(!ALL){$('spotName').textContent=SPOTS[spot].name;$('status').textContent='資料還沒產生，GitHub 第一次執行完成後就會出現。';return}load()})
+Promise.all([fetch('spots.json?'+Math.floor(Date.now()/6e5)).then(r=>r.json()),fetch('fish.json').then(r=>r.json()).catch(()=>null)])
+  .then(([sp,fi])=>{SPOTS=sp;FISH=fi;
+    let id='';try{id=localStorage.getItem('fishSpotId')||'';const old=localStorage.getItem('fishSpot');if(!id&&old!==null)id='s'+String(+old+1).padStart(2,'0')}catch(e){}
+    spot=Math.max(0,SPOTS.findIndex(x=>x.id===id));
+    selLabel();load()})
   .catch(()=>{$('status').textContent='讀取失敗，請重新整理。'});
 }
 </script>
