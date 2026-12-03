@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://timlee-001.github.io/tw-fishing/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="山羌釣魚">
 <meta name="theme-color" content="#0b1424">
-<meta name="app-version" content="20261202172024">
+<meta name="app-version" content="20261203123204">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -99,6 +99,8 @@ td{text-align:center;padding:6px 0;white-space:nowrap;font-variant-numeric:tabul
 tr:nth-child(odd){background:var(--panel)}
 td small{display:block;font-size:11px;color:var(--mute)}
 td small.v{font-size:13px;color:var(--ink)}
+.unitbtn{background:none;border:0;color:var(--mute);font-size:13px;padding:0;text-align:left;min-height:44px;line-height:1.2}
+.unitbtn small{display:block;font-size:11px;color:var(--gold);white-space:nowrap}
 td.warn small.v{color:var(--red)}
 .warn{color:var(--red);font-weight:700}
 .alert{margin:0 0 10px;padding:10px 12px;border-radius:8px;background:#6a1424;border:1px solid var(--red);font-size:14px;font-weight:700;display:none}
@@ -253,6 +255,10 @@ function scores(D,dayIdx){
     return Math.max(0,Math.min(10,Math.round(v)))});
 }
 // 每日分數：選了魚種＝該魚當天最高分與最佳時段；沒選＝全日適釣分數
+// 風速單位：點表格的「風」切換
+const BF=[0.3,1.6,3.4,5.5,8,10.8,13.9,17.2,20.8,24.5,28.5,32.7];
+const WU=[{u:'m/s',f:v=>(+v).toFixed(1)},{u:'節',f:v=>(v*1.94384).toFixed(1)},{u:'級',f:v=>String(BF.filter(t=>v>=t).length)},{u:'km/h',f:v=>Math.round(v*3.6)}];
+let wUnit=0;try{wUnit=(+localStorage.getItem('windUnit')||0)%4}catch(e){}
 function daySc(i){
   const f=FISH&&selFish&&FISH.species.find(x=>x.id===selFish);
   if(f){const sc=fishScores(data[i],f);if(sc){const mx=Math.max(...sc),k=sc.indexOf(mx);let a=k,b=k;
@@ -442,11 +448,12 @@ function render(){
     row('天氣',x=>`<td>${x.code==null?'–':icon(x.code,x.day)}</td>`)+
     row('氣溫',x=>`<td>${x.temp==null?'–':Math.round(x.temp)+'°'}</td>`)+
     (cols.some(x=>x.rain>0)?row('雨量',x=>`<td>${x.rain==null?'–':(+x.rain).toFixed(x.rain>=1?0:1)}</td>`):'')+
-    row('風<br><small>m/s</small>',x=>`<td class="${x.ws>=10.8?'warn':''}" title="${x.wd==null?'':dirName(x.wd)}">${x.wd==null?'–':arrow(x.wd)}<small class="v">${x.ws==null?'':(+x.ws).toFixed(1)}</small></td>`)+
+    row(`<button class="unitbtn" id="windUnit" aria-label="切換風速單位">風<small>${WU[wUnit].u} ⇅</small></button>`,x=>`<td class="${x.ws>=10.8?'warn':''}" title="${x.wd==null?'':dirName(x.wd)}">${x.wd==null?'–':arrow(x.wd)}<small class="v">${x.ws==null?'':WU[wUnit].f(x.ws)}</small></td>`)+
     row('浪高',x=>`<td class="${x.wave>=2?'warn':''}">${x.wave!=null?(+x.wave).toFixed(1)+'m':'–'}</td>`);
+  $('windUnit').onclick=()=>{wUnit=(wUnit+1)%WU.length;try{localStorage.setItem('windUnit',wUnit)}catch(e){}render()};
   const maxW=Math.max(...D.h.map(x=>x.wave||0)),maxS=Math.max(...D.h.map(x=>x.ws||0));
   const al=$('alert');
-  if(maxW>=2||maxS>=10.8){al.className='alert on';al.textContent=`注意：這天最大浪高 ${maxW.toFixed(1)} m、最大風速 ${maxS.toFixed(1)} m/s，磯岸與堤防外側風險高，建議改去避風的港內或延期。`}else al.className='alert';
+  if(maxW>=2||maxS>=10.8){al.className='alert on';al.textContent=`注意：這天最大浪高 ${maxW.toFixed(1)} m、最大風速 ${WU[wUnit].f(maxS)} ${WU[wUnit].u}，磯岸與堤防外側風險高，建議改去避風的港內或延期。`}else al.className='alert';
   // 月齡
   const md=new Date(D.date+'T12:00:00+08:00'),age=moonAge(md.getTime()),mt=moonTimes(D);
   $('moon').innerHTML=`<span>月齡</span><b>${age.toFixed(1)}</b><span>${tideName(age)}</span><span>月出 ${mt.rd?hm(mt.rd):'--:--'}</span><span>月沒 ${mt.sd?hm(mt.sd):'--:--'}</span>`;
